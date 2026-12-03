@@ -121,7 +121,8 @@ pub fn lattice(
         }
         let (t, mut logits, hidden) = encode(&x).map_err(AlignError::Model)?;
         log_softmax_rows(&mut logits);
-        let lo = (s - a) / HOP;
+        // A last window of a few samples past the context gives fewer frames than the context holds.
+        let lo = ((s - a) / HOP).min(t);
         let keep = if e == n { t.saturating_sub(lo) } else { ((e - s) / HOP).min(t.saturating_sub(lo)) };
         lat.logp.extend_from_slice(&logits[lo * VOCAB..(lo + keep) * VOCAB]);
         lat.hidden.extend_from_slice(&hidden[lo * HIDDEN..(lo + keep) * HIDDEN]);
@@ -287,6 +288,19 @@ mod tests {
         assert_eq!((lat.logp.len(), lat.hidden.len()), (lat.frames * VOCAB, lat.frames * HIDDEN));
         // Rows are log-softmaxed.
         assert!((lat.logp[0] - (1.0f32 / 30.0).ln()).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_last_window_of_a_few_samples_adds_nothing() {
+        // 30 s and 50 samples: the last window is the 3 s context plus 50
+        // samples, one frame short of the context it skips. It used to panic.
+        let wav = vec![0.1f32; 30 * SAMPLE_RATE + 50];
+        let lat = lattice(&wav, Chunking::default(), &AtomicBool::new(false), |x| {
+            let t = (x.len() - MIN_SAMPLES) / HOP + 1;
+            Ok((t, vec![0.0; t * VOCAB], vec![1.0; t * HIDDEN]))
+        })
+        .unwrap();
+        assert_eq!((lat.logp.len(), lat.hidden.len()), (lat.frames * VOCAB, lat.frames * HIDDEN));
     }
 
     #[test]
