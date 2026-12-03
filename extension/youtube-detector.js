@@ -91,6 +91,28 @@ function send(type, data) {
 // last = { key, playing, track } for the track we last reported, or null.
 let last = null;
 
+// At a song change the page's URL names the next video a moment before the
+// player bar and mediaSession name the song: read then, it is the last song's
+// title on the new song's id (sometimes just one half of a bilingual one,
+// "Say It." for "言って。 - Say It."). The app took that as the last song's id
+// arriving late, and saved its lyrics under the new song. Such a read waits
+// for the names; ones that stay put this long are the same song again.
+const NAMES_LAG_MS = 3000;
+let moved = null; // { id, at }: the URL's video changed under the reported title
+
+const videoIdOf = (url) => new URL(url).searchParams.get("v");
+const sameTitle = (now, was) => now === was || was.split(" - ").some((half) => half.trim() === now);
+
+function namesLag(track) {
+  const id = videoIdOf(track.url);
+  if (!last || !id || id === videoIdOf(last.track.url) || !sameTitle(track.title, last.track.title)) {
+    moved = null;
+    return false;
+  }
+  if (moved?.id !== id) moved = { id, at: Date.now() };
+  return Date.now() - moved.at < NAMES_LAG_MS;
+}
+
 function tick() {
   const v = video();
   const track = v && !isAd() ? readTrack() : null;
@@ -100,6 +122,9 @@ function tick() {
     last = null;
     return;
   }
+  // Nothing until the names catch up: no new track, and no progress, whose
+  // new video's 0:00 would rewind the old song's lyrics.
+  if (namesLag(track)) return;
 
   // Playing means the media can advance. A new video still loading (no length
   // yet) or a stall isn't: reported as playing, the app's clock ran 5–8 s
