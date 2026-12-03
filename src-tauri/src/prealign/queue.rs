@@ -24,6 +24,13 @@ pub struct Lyrics {
     pub real_timing: bool,
 }
 
+impl Lyrics {
+    /// The same words (what an alignment is keyed by, `text_key`).
+    fn same_words(&self, other: &Lyrics) -> bool {
+        self.lines.len() == other.lines.len() && self.lines.iter().zip(&other.lines).all(|(a, b)| a.text.trim() == b.text.trim())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Job {
     pub song: Song,
@@ -38,10 +45,23 @@ pub struct Queue {
     ahead: Vec<Song>,
     /// Finished this session (aligned, rejected or failed): never retried.
     done: HashSet<String>,
-    running: Option<String>,
-    /// The running job's lyrics were replaced while it ran ("Search again"):
-    /// its end does not count, and the replacement still runs.
+    running: Option<Job>,
+    /// The running job's lyrics were replaced while it ran ("Search again",
+    /// or the player's names lagging its video id): its end does not count,
+    /// and the replacement still runs.
     outdated: bool,
+}
+
+impl Job {
+    /// Aligns the same words as `other`. A lookahead job's are not known
+    /// until it looks them up.
+    fn same_words(&self, other: &Job) -> Option<bool> {
+        Some(self.lyrics.as_ref()?.same_words(other.lyrics.as_ref()?))
+    }
+
+    fn is(&self, video_id: &str) -> bool {
+        self.song.video_id == video_id
+    }
 }
 
 impl Queue {
@@ -58,10 +78,16 @@ impl Queue {
 
     /// The playing track needs aligning (it was not in the cache).
     pub fn set_current(&mut self, job: Job) {
-        if !self.done.contains(&job.song.video_id) {
-            self.ahead.retain(|s| s.video_id != job.song.video_id);
-            self.current = Some(job);
+        if self.done.contains(&job.song.video_id) {
+            return;
         }
+        // The running job may be aligning other words to this video: its end
+        // must not finish the song, or these lyrics never get word timing.
+        if self.running.as_ref().is_some_and(|r| r.is(&job.song.video_id) && r.same_words(&job) != Some(true)) {
+            self.outdated = true;
+        }
+        self.ahead.retain(|s| s.video_id != job.song.video_id);
+        self.current = Some(job);
     }
 
     /// Another track started: whatever the old one needed is moot.
@@ -71,10 +97,13 @@ impl Queue {
         }
     }
 
-    /// Should the running job make way for the playing track?
+    /// Should the running job make way for the playing track? It does when it
+    /// is another song, or this one's words that are no longer shown. A
+    /// lookahead job that became the playing track runs on: its lookup most
+    /// likely found these same words, and if not the replacement runs after it.
     pub fn should_preempt(&self) -> bool {
         match (&self.running, &self.current) {
-            (Some(running), Some(cur)) => *running != cur.song.video_id,
+            (Some(running), Some(cur)) => !running.is(&cur.song.video_id) || running.same_words(cur) == Some(false),
             _ => false,
         }
     }
@@ -91,16 +120,18 @@ impl Queue {
                 Job { song, lyrics: None }
             }
         };
-        self.running = Some(job.song.video_id.clone());
+        self.running = Some(job.clone());
         Some(job)
     }
 
     /// The running job ended. `finished: false` means it was preempted and may run again.
     pub fn end(&mut self, video_id: &str, finished: bool) {
-        if self.running.as_deref() == Some(video_id) {
+        if self.running.as_ref().is_some_and(|r| r.is(video_id)) {
             self.running = None;
         }
-        if finished && !std::mem::take(&mut self.outdated) {
+        // Taken either way: it was about the job that just ended.
+        let outdated = std::mem::take(&mut self.outdated);
+        if finished && !outdated {
             self.done.insert(video_id.to_string());
             if self.current.as_ref().is_some_and(|j| j.song.video_id == video_id) {
                 self.current = None;
@@ -112,7 +143,7 @@ impl Queue {
     /// Align this track again when it next asks: its lyrics changed.
     pub fn forget(&mut self, video_id: &str) {
         self.done.remove(video_id);
-        self.outdated |= self.running.as_deref() == Some(video_id);
+        self.outdated |= self.running.as_ref().is_some_and(|r| r.is(video_id));
     }
 
     pub fn is_done(&self, video_id: &str) -> bool {
@@ -168,6 +199,64 @@ mod tests {
         q.end("a", true); // the old lyrics' job
         assert!(!q.is_done("a"));
         assert_eq!(q.next().unwrap().song.video_id, "a", "the replacement runs");
+        q.end("a", true);
+        assert!(q.is_done("a"));
+    }
+
+    fn with_words(id: &str, words: &[&str]) -> Job {
+        let lines = words.iter().map(|w| LyricLine { time: 0.0, text: (*w).into(), duration: None, words: None }).collect();
+        Job { song: song(id), lyrics: Some(Lyrics { lines, real_timing: true }) }
+    }
+
+    #[test]
+    fn the_last_songs_names_on_a_new_video_id_do_not_use_up_its_turn() {
+        // The player's id changes before its names: the old song's lyrics ask first.
+        let mut q = Queue::default();
+        q.set_current(with_words("a", &["old song"]));
+        assert_eq!(q.next().unwrap().song.video_id, "a");
+        q.set_current(with_words("a", &["new song"]));
+        assert!(q.should_preempt(), "the old words are not worth finishing");
+        q.end("a", false);
+        let job = q.next().unwrap();
+        assert_eq!(job.lyrics.unwrap().lines[0].text, "new song");
+        q.end("a", true);
+        assert!(q.is_done("a"));
+    }
+
+    #[test]
+    fn other_words_that_finish_anyway_still_leave_the_shown_ones_their_turn() {
+        let mut q = Queue::default();
+        q.set_current(with_words("a", &["old song"]));
+        q.next().unwrap();
+        q.set_current(with_words("a", &["new song"]));
+        q.end("a", true); // past its last checkpoint
+        assert!(!q.is_done("a"));
+        assert_eq!(q.next().unwrap().lyrics.unwrap().lines[0].text, "new song");
+    }
+
+    #[test]
+    fn the_same_words_asked_again_change_nothing() {
+        let mut q = Queue::default();
+        q.set_current(with_words("a", &["words"]));
+        q.next().unwrap();
+        q.set_current(with_words("a", &[" words "]));
+        assert!(!q.should_preempt());
+        q.end("a", true);
+        assert!(q.is_done("a"));
+        assert!(q.next().is_none());
+    }
+
+    #[test]
+    fn a_lookahead_job_for_the_song_that_starts_runs_on_and_the_shown_words_follow() {
+        let mut q = Queue::default();
+        q.set_upcoming(ids(&["a"]));
+        assert!(q.next().unwrap().lyrics.is_none());
+        q.set_current(with_words("a", &["words"]));
+        assert!(!q.should_preempt(), "its work is most likely these words");
+        q.end("a", true);
+        // Its own lookup's words are unknown here: the shown ones get a turn
+        // (one that finds them aligned in the cache costs nothing).
+        assert!(q.next().unwrap().lyrics.is_some());
         q.end("a", true);
         assert!(q.is_done("a"));
     }
