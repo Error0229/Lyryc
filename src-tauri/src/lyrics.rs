@@ -1121,6 +1121,10 @@ static QUEUE_NAMES: LazyLock<StdMutex<HashMap<String, (String, String)>>> = Lazy
 /// player a translated one ("ご自愛ください - gojiai kudasai" vs "gojiai kudasai",
 /// with an English UI). What the lookahead found under the queue's names is the
 /// answer for the player's too: copied over unless the player's names have one.
+///
+/// Only when the player's title is part of the queue's: at a song change the
+/// extension used to send the last song's title with the next one's video, and
+/// this saved the next song's lyrics under the last one's name.
 fn adopt_queue_names(req: &Request) {
     let Some(id) = &req.video_id else {
         return;
@@ -1128,7 +1132,8 @@ fn adopt_queue_names(req: &Request) {
     let Some((title, artist)) = QUEUE_NAMES.lock().unwrap().get(id).cloned() else {
         return;
     };
-    if song_key(&artist, &title) == song_key(&req.artist, &req.title)
+    if !another_name_for(&req.title, &title)
+        || song_key(&artist, &title) == song_key(&req.artist, &req.title)
         || !matches!(get_cached_lyrics(&req.artist, &req.title), CacheResult::Miss | CacheResult::NegativeHit)
     {
         return;
@@ -1143,6 +1148,12 @@ fn adopt_queue_names(req: &Request) {
         _ => return,
     }
     debug!("'{}' is the queue's '{}': using what the lookahead found", req.title, title);
+}
+
+/// The player's title is the queue's, or part of it: one half of a bilingual
+/// name, without the "(合作演出：...)" credit the player drops.
+fn another_name_for(player: &str, queue: &str) -> bool {
+    song_key("", queue).1.contains(&song_key("", player).1)
 }
 
 /// Lookups for the song on screen. Background ones (lookahead, pre-aligner)
@@ -2941,5 +2952,18 @@ epsilon zeta",
         let lines = parse_lrc_format("[00:04:27]a\n[01:02:50]b\n[00:09.15]c");
         let got: Vec<f64> = lines.iter().map(|l| l.time).collect();
         assert_eq!(got, vec![4.27, 9.15, 62.5]);
+    }
+
+    #[test]
+    fn the_queues_lyrics_go_only_to_another_name_for_its_song() {
+        // From the log: what the player and the queue called one video.
+        assert!(another_name_for("gojiai kudasai", "ご自愛ください - gojiai kudasai"));
+        assert!(another_name_for("Drop", "雫 - Drop (合作演出：indigo la End)"));
+        assert!(another_name_for("HIGHER", "HIGHER ( ハイアー )"));
+        assert!(another_name_for("a  Thousand years", "A Thousand Years"));
+        // The last song's title on the next one's video.
+        assert!(!another_name_for("Say It.", "憂、燦々 - Yu, Sansan"));
+        assert!(!another_name_for("gojiai kudasai", "main actor"));
+        assert!(!another_name_for("Comet", "雪国 - Snow Country"));
     }
 }
