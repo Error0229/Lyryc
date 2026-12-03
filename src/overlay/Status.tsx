@@ -144,16 +144,18 @@ export function StatusAlone({ status }: { status: ReactNode }) {
   return <div className="status-alone">{status}</div>;
 }
 
-/** True for `ms` after `stamp` changes to a non-zero value. */
+/**
+ * True for `ms` after `stamp` changes to a non-zero value. Derived from the
+ * stamp itself, not a flag: a stamp reset to 0 (a new song) before its time
+ * is up must not leave it stuck on.
+ */
 export function useFor(stamp: number, ms: number): boolean {
-  const [on, setOn] = useState(false);
+  const [expired, setExpired] = useState(0);
   useEffect(() => {
-    if (!stamp) return;
-    setOn(true);
-    const t = setTimeout(() => setOn(false), ms);
+    const t = setTimeout(() => setExpired(stamp), ms);
     return () => clearTimeout(t);
   }, [stamp, ms]);
-  return on;
+  return stamp !== 0 && expired !== stamp;
 }
 
 /** True once `on` has held for `ms` (and `key` hasn't changed); false as soon as it stops. */
