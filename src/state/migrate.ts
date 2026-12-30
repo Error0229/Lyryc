@@ -13,7 +13,7 @@
 import type { LegacyKeys } from "../services/ipc/llm";
 import { toHex } from "../lib/color";
 import { normalizeOffset } from "../lib/offset";
-import { defaultSettings, type FontWeight, type FuriganaMode, type Settings, type TranslationStyle } from "./schema";
+import { defaultSettings, type Backdrop, type FontWeight, type FuriganaMode, type Settings, type TranslationStyle } from "./schema";
 
 export const SETTINGS_KEY = "lyryc-settings";
 export const SETTINGS_VERSION = 2;
@@ -63,16 +63,11 @@ function offsets(v: unknown): Record<string, number> {
   return out;
 }
 
-/**
- * Bring a saved `lyryc-settings` up to SETTINGS_VERSION (zustand persist's
- * `migrate`). Fields added later get their defaults when loaded anyway; this
- * only covers the ones whose default would change how an existing setup looks.
- *   v2: `lyric.scrim` (the soft backdrop) is on for new installs, off for existing ones.
- */
-export function upgradeSettings(saved: unknown, version: number): unknown {
-  const s = obj(saved);
-  if (version < 2) return { ...s, lyric: { ...obj(s.lyric), scrim: 0 } };
-  return s;
+/** The old app had a coloured strip or nothing. */
+function legacyBackdrop(style: Obj): Backdrop {
+  const d = defaultSettings.lyric.backdrop;
+  const opacity = num(style.backgroundOpacity, 0, 0, 100) / 100;
+  return { ...d, kind: opacity > 0 ? "bar" : "none", color: color(style.backgroundColor, d.color), opacity: opacity || d.opacity };
 }
 
 /** Map the v2 store (plus pre-v2 offsets) onto the new shape. Pure. */
@@ -104,7 +99,9 @@ export function fromLegacy(v2: Obj | null, oldOffsets: Obj | null): Settings {
     prealign: false,
     lookahead: true,
     nextLine: false,
+    myStyles: [],
     lyric: {
+      ...d.lyric,
       fontFamily: str(style.fontFamily, d.lyric.fontFamily),
       fonts: {},
       fontSize: num(style.fontSize, d.lyric.fontSize, 0.5, 6),
@@ -121,10 +118,7 @@ export function fromLegacy(v2: Obj | null, oldOffsets: Obj | null): Settings {
       shadowBlur: num(style.textShadowBlur, d.lyric.shadowBlur, 0, 64),
       glow: bool(style.textGlow, d.lyric.glow),
       glowColor: color(style.textGlowColor, d.lyric.glowColor),
-      background: color(style.backgroundColor, d.lyric.background),
-      backgroundOpacity: num(style.backgroundOpacity, d.lyric.backgroundOpacity, 0, 100),
-      // The old app had none: its look stays as it was.
-      scrim: 0,
+      backdrop: legacyBackdrop(style),
     },
     translation: {
       // The old pipeline only translated when both flags were on.

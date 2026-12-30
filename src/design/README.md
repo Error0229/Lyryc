@@ -10,7 +10,7 @@ motion that explains rather than decorates.
 | `tokens.css` | Values that switch with the theme (`--c-*` colours, `--elev-*`), z-layers, durations |
 | `index.css` `@theme` | Static scales Tailwind turns into utilities: type, radius, easing, keyframes |
 | `motion.ts` | The same durations/easings for JS, plus named springs |
-| `overlayPresets.ts` | Colour presets for the lyric strip |
+| `overlayPresets.ts` | Style presets for the lyric strip |
 
 Tailwind's default palette is removed (`--color-*: initial`). If a colour is not
 a token, it does not exist.
@@ -38,8 +38,8 @@ Semantic names only. The settings window has light and dark themes
 
 The lyric strip doesn't use the theme. Its colours are user settings, exposed as
 CSS variables by `overlay/style.ts` (`--lyric-*`, `--tr-*`, `--rt-*`). Presets
-(Classic, Karaoke, Glow, Panel, Paper) only set colours and effects. They never
-change the user's font or size.
+only set colours, effects and the backdrop. They never change the user's type or
+motion; a style the user saves (`myStyles`) keeps everything.
 
 ## Type, space, shape
 
@@ -117,6 +117,23 @@ it. While the strip is dragged the backend reports the anchor live
 middle, not after the drop; the room is symmetric, so that moves nothing else.
 Move mode marks the strip with a solid brand ring and the width grips. Nothing
 in Move mode covers the lyrics.
+
+**Nothing clips the strip.** Halos, shadows and glows fade out in the room around
+it. The halo's softness stops at 24 px because a blur shows to about 2.5 times
+its radius, which is `ROOM_PX`; at the sides, `--strip-x` keeps the words that
+far from the window's edge.
+
+**The backdrop** (`overlay/Backdrop.tsx`): none, halo, box or bar. Halo and box are
+one element for the whole song, as wide as the current line's widest row, gliding
+to each new width (the one place that animates layout: a scaled box would bend its
+corners). It is behind words only, never an icon alone. A window can't blur the
+desktop behind it, so there is no frosted glass.
+
+**A word's layers** (`lyric.css`): shadow and outline, glow, the word to come, the
+lit word. The first two lie under the whole line, so no word's shadow falls on its
+neighbour. The outline is a ring of hard shadows, not a text stroke: strokes are
+spiky at corners. The settings preview and thumbnails (`settings/StyleSample.tsx`)
+draw with these same parts.
 
 **Pills.** A pill is a capsule with 4 px around 28 px circular buttons, so the
 curves are concentric; its fill is `glass-strong` (a transparent window has

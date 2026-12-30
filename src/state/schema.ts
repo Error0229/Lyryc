@@ -1,11 +1,35 @@
 /** Persisted settings shape (localStorage `lyryc-settings`, version 1). */
 
 export type UiTheme = "system" | "light" | "dark";
-export type FontWeight = 400 | 500 | 600 | 700;
+export type FontWeight = 300 | 400 | 500 | 600 | 700 | 800 | 900;
 export type TextAlign = "left" | "center" | "right";
+export type Casing = "none" | "uppercase" | "lowercase";
+/** What is behind the words: a feathered patch or a box, both as wide as the line, or a bar across the strip. */
+export type BackdropKind = "none" | "halo" | "box" | "bar";
+/** How the highlight crosses a word: left to right, or the whole word at once. */
+export type Sweep = "smooth" | "word";
+export type WordMotion = "none" | "lift" | "pop";
+/** How a new line comes in ("Show the next line" scrolls instead). */
+export type LineMotion = "rise" | "fade" | "slide" | "zoom" | "focus" | "cut";
 export type TranslationDisplay = "bilingual" | "translated" | "side-by-side";
 export type TranslationStyle = "natural" | "literal" | "poetic" | "rhyming" | "custom";
 export type FuriganaMode = "over" | "under" | "replace";
+
+export interface Backdrop {
+  kind: BackdropKind;
+  color: string;
+  opacity: number; // 0..1
+  /** Runs into `color2` towards the bottom right. */
+  gradient: boolean;
+  color2: string;
+  /** Halo: how far its edge fades, px. Up to 24: its reach (2.5 x) must fit the window's room (rows.ts ROOM_PX). */
+  softness: number;
+  radius: number; // px (box, bar)
+  /** Bar: the share of its width that fades out at each end, 0..0.5. */
+  fade: number;
+  borderWidth: number; // px (box, bar)
+  borderColor: string;
+}
 
 export interface LyricStyle {
   /** A CSS font-family list; the picker writes one installed family, quoted (`"Yu Gothic UI"`). */
@@ -21,19 +45,41 @@ export interface LyricStyle {
   lineHeight: number;
   letterSpacing: number; // em
   align: TextAlign;
+  italic: boolean;
+  casing: Casing;
+  /** Room between the words and the strip's top and bottom (twice that at the sides), px. */
+  padding: number;
   textColor: string; // plain mode / untimed lines
   activeColor: string; // the sweep
   sungColor: string; // words already sung
   upcomingColor: string; // words not yet sung
+  /** Lit words run into `gradientColor` towards the bottom. */
+  gradient: boolean;
+  gradientColor: string;
+  outline: boolean;
+  outlineColor: string;
+  outlineWidth: number; // em
   shadow: boolean;
   shadowColor: string;
   shadowBlur: number; // px
+  shadowStrength: number; // 0..1
+  /** How far below the words it falls, px. */
+  shadowOffset: number;
   glow: boolean;
   glowColor: string;
-  background: string;
-  backgroundOpacity: number; // 0..100
-  /** A feathered dark backdrop behind the words, 0..1: lyrics stay readable on light or busy desktops. */
-  scrim: number;
+  glowSize: number; // px
+  glowStrength: number; // 0..1
+  backdrop: Backdrop;
+  sweep: Sweep;
+  wordMotion: WordMotion;
+  lineMotion: LineMotion;
+}
+
+/** A whole style the user saved under a name. */
+export interface SavedStyle {
+  id: string;
+  name: string;
+  lyric: LyricStyle;
 }
 
 /** Which songs get translated, by lyric language. "all" ignores `languages`. */
@@ -92,6 +138,7 @@ export interface Settings {
   /** A dim, smaller row with the next line under the current one. */
   nextLine: boolean;
   lyric: LyricStyle;
+  myStyles: SavedStyle[];
   translation: TranslationPrefs;
   furigana: FuriganaPrefs;
   sync: SyncPrefs;
@@ -105,18 +152,42 @@ export const defaultLyric: LyricStyle = {
   lineHeight: 1.4,
   letterSpacing: 0,
   align: "center",
+  italic: false,
+  casing: "none",
+  padding: 8,
   textColor: "#ffffff",
   activeColor: "#ffffff",
   sungColor: "#ffffff",
   upcomingColor: "#ffffff73",
+  gradient: false,
+  gradientColor: "#8fb0ff",
+  outline: false,
+  outlineColor: "#000000",
+  outlineWidth: 0.05,
   shadow: true,
   shadowColor: "#000000",
-  shadowBlur: 16,
+  shadowBlur: 12,
+  shadowStrength: 0.5,
+  shadowOffset: 0,
   glow: false,
   glowColor: "#ffffff",
-  background: "#000000",
-  backgroundOpacity: 0,
-  scrim: 0.6,
+  glowSize: 18,
+  glowStrength: 0.7,
+  backdrop: {
+    kind: "halo",
+    color: "#000000",
+    opacity: 0.55,
+    gradient: false,
+    color2: "#1e3a8a",
+    softness: 16,
+    radius: 14,
+    fade: 0,
+    borderWidth: 0,
+    borderColor: "#ffffff33",
+  },
+  sweep: "smooth",
+  wordMotion: "none",
+  lineMotion: "rise",
 };
 
 export const defaultSettings: Settings = {
@@ -128,6 +199,7 @@ export const defaultSettings: Settings = {
   lookahead: true,
   nextLine: false,
   lyric: defaultLyric,
+  myStyles: [],
   translation: {
     enabled: false,
     sourceLanguage: "auto",

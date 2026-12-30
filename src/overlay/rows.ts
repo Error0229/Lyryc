@@ -44,9 +44,6 @@ export function rowsEm(rows: Rows, lineHeight: number, furiganaScale: number, tr
   return lineHeight + (rows.furigana ? furiganaScale * 1.1 : 0) + (rows.translation ? translationScale * 1.3 + 0.15 : 0) + (rows.next ? NEXT_SCALE * 1.3 : 0);
 }
 
-/** The strip's padding above and below the stage (py-2). */
-export const STRIP_PAD_PX = 16;
-
 /**
  * The window is taller than the strip it shows, by ROOM_PX of transparent
  * room above and below (click-through while locked). The Unlock pill / Move
@@ -67,5 +64,5 @@ export const PILL_OVERLAP_PX = 6;
  */
 export function stripHeight(rows: Rows, lyric: LyricStyle, furigana: FuriganaPrefs, translation: TranslationPrefs, remPx: number): number {
   const em = rowsEm(rows, lyric.lineHeight, furigana.scale, translation.scale);
-  return Math.ceil((em * lyric.fontSize * remPx + STRIP_PAD_PX) / 2) * 2;
+  return Math.ceil((em * lyric.fontSize * remPx + 2 * lyric.padding) / 2) * 2;
 }

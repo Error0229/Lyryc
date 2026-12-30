@@ -11,6 +11,7 @@ import { useSettings } from "../state/settings";
 import { Toaster } from "../ui/Toast";
 import { pasteLyrics } from "./actions";
 import { Controls, UnlockButton, WidthHandles } from "./Controls";
+import { Bar } from "./Backdrop";
 import { useHitRect } from "./hits";
 import { useBackendEvents, useFurigana, useRows, useSettingsMirror, useStripHeight, useTranslations } from "./hooks";
 import { PILL_OVERLAP_PX, PILL_PX, ROOM_PX, ROOM_X_PX } from "./rows";
@@ -207,24 +208,24 @@ export function Overlay() {
 
   return (
     <div className="relative h-screen" style={vars} onPointerEnter={hover.onPointerEnter} onPointerLeave={hover.onPointerLeave}>
-      {/* The strip: what shows. */}
+      {/* The strip: what shows. It clips nothing: halos, shadows and glows fade out in the room around it. */}
       <div
         data-strip
-        className={`absolute overflow-hidden rounded-lg bg-(--strip-bg) ${moving ? "cursor-move" : ""}`}
+        className={`absolute ${moving ? "cursor-move" : ""}`}
         style={box}
         onPointerDown={moving ? dragFromEmpty : undefined}
       >
         <motion.div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-black/25"
+          className="pointer-events-none absolute inset-0 rounded-lg bg-black/25"
           initial={false}
           animate={{ opacity: moving ? 1 : 0 }}
           transition={fade("slow")}
         />
-        <div className="relative flex h-full items-center px-6 py-2">
-          {cfg.lyric.scrim > 0 && <div aria-hidden className="lyric-scrim" />}
+        <Bar kind={cfg.lyric.backdrop.kind} />
+        <div className="relative flex h-full items-center px-(--strip-x)">
           <div className="lyric-dim relative w-full" data-dim={dim || undefined}>
-            <Stage stageRef={stageRef} itemKey={itemKey} scroll={rows.next && !!model} retiming={retiming} rubyUnder={cfg.furigana.mode === "under"}>
+            <Stage stageRef={stageRef} itemKey={itemKey} scroll={rows.next && !!model} retiming={retiming} lyric={cfg.lyric} furigana={cfg.furigana}>
               {model ? (
                 <LineView
                   tokens={model.tokens}

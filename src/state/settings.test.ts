@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultSettings } from "./schema";
-import { mergeSettings } from "./settings";
+import { mergeSettings, newStyleName } from "./settings";
 
 describe("mergeSettings (loading lyryc-settings)", () => {
   it("gives settings saved before extraSources existed the default: off", () => {
@@ -39,5 +39,13 @@ describe("mergeSettings (loading lyryc-settings)", () => {
     const s = mergeSettings({ ...defaultSettings, translation });
     expect(s.translation.filter).toEqual({ mode: "all", languages: [] });
     expect(s.translation.targetLanguage).toBe("zh-tw");
+  });
+});
+
+describe("newStyleName", () => {
+  it("takes the first number that is free", () => {
+    const named = (name: string) => ({ id: name, name, lyric: defaultSettings.lyric });
+    expect(newStyleName([])).toBe("My style 1");
+    expect(newStyleName([named("My style 1"), named("Neon night"), named("My style 3")])).toBe("My style 2");
   });
 });

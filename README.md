@@ -22,7 +22,9 @@ highlight each word as it's sung.
   queue are looked up and translated in advance.
 - **Your style:** any installed font, searchable, and a font of their own for the
   languages you add (Japanese, Korean, Chinese, Cyrillic, ...: each lists only
-  the fonts made for it), colours, glow and background, with a live preview.
+  the fonts made for it), colours and gradients, outline, shadow and glow, a halo,
+  box or bar behind the words, and how lines and words move. Start from a preset,
+  see it live, and save your own.
 - **Updates itself** from GitHub Releases.
 
 ![Unlocked: the strip's border and toolbar, for moving it and controlling playback](docs/images/unlocked.png)
