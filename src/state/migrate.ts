@@ -99,6 +99,7 @@ export function fromLegacy(v2: Obj | null, oldOffsets: Obj | null): Settings {
     prealign: false,
     lookahead: true,
     nextLine: false,
+    lineLead: d.lineLead,
     myStyles: [],
     lyric: {
       ...d.lyric,

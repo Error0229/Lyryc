@@ -129,7 +129,7 @@ export function Overlay() {
 
   const key = s.track ? trackKey(s.track.artist, s.track.title) : null;
   const offset = totalOffset(cfg.sync.globalOffset, cfg.sync.trackOffsets, key);
-  const index = useActiveLine(stageRef, s.lyrics, offset);
+  const index = useActiveLine(stageRef, s.lyrics, offset, cfg.lineLead);
   const furiganaOn = useFurigana(index);
   const retiming = useRetiming(s.retimedAt);
   const keys = useMemo(() => lineKeys(s.lyrics), [s.lyrics]);

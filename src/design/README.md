@@ -145,6 +145,12 @@ the pill slot centres its pill on a whole device pixel in JS (`Centred` in
 Overlay.tsx: flex centring lands on .5 px when the widths differ in parity); the
 strip's height is always even, so what is centred in it stays whole.
 
+**When lines change** (`lib/timeline.ts` `showTimes`). A line gives way once its last
+word is over (plus 0.2 s for it to settle) and the next one starts within
+`lineLead` (2 s; Settings → Lyrics), and at the next line's own time at the latest.
+Only word timing knows when a line is over: a line's `duration` always runs to the
+next line, so without words lines change on time, not early.
+
 **Line changes.** A new line fades up into place. With "Show the next line" the
 stage scrolls instead (`Stage.tsx`): everything moves up by one row step
 (measured: lyric row to next-line row), the old line leaves at the top, and the

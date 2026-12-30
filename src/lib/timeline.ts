@@ -15,14 +15,43 @@ export interface Token {
 
 const FALLBACK_LINE_SECONDS = 5;
 
-/** Index of the last line whose time is <= t, or -1 before the first line. */
-export function activeLineIndex(lines: readonly LyricLine[], t: number): number {
+/** A sung line stays this long after its last word, so the word settles. */
+const SETTLE_SECONDS = 0.2;
+/** A blank line's ♪ stays at least this long: any shorter is a flash. */
+const REST_SECONDS = 1;
+
+/**
+ * When a line is over and may make way for the next. Only its words tell: a
+ * line's `duration` always runs to the next line's start. Without words, never
+ * early (Infinity).
+ */
+function overAt(line: LyricLine): number {
+  if (!line.text.trim()) return line.time + REST_SECONDS;
+  const last = line.words?.[line.words.length - 1];
+  return last?.duration == null ? Infinity : Math.max(last.time + last.duration, line.time) + SETTLE_SECONDS;
+}
+
+/**
+ * When each line shows: up to `lead` seconds before it is sung, once the line
+ * before it is over, and at its own time at the latest. A blank line is never
+ * early: there is nothing to read ahead. Ascending, like the lines.
+ */
+export function showTimes(lines: readonly LyricLine[], lead: number): number[] {
+  return lines.map((line, i) => {
+    if (!line.text.trim()) return line.time;
+    const over = i > 0 ? overAt(lines[i - 1]) : -Infinity;
+    return Math.min(line.time, Math.max(over, line.time - lead));
+  });
+}
+
+/** Index of the last line showing at `t` (`showTimes`), or -1 before the first. */
+export function activeLineIndex(times: readonly number[], t: number): number {
   let lo = 0;
-  let hi = lines.length - 1;
+  let hi = times.length - 1;
   let found = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (lines[mid].time <= t) {
+    if (times[mid] <= t) {
       found = mid;
       lo = mid + 1;
     } else {

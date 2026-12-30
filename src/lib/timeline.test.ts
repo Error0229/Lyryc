@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeLineIndex, lineEnd, timeAt, tokenize, wordKnots } from "./timeline";
+import { activeLineIndex, lineEnd, showTimes, timeAt, tokenize, wordKnots } from "./timeline";
 
 const lines = [
   { time: 1, text: "a" },
@@ -9,15 +9,48 @@ const lines = [
 ];
 
 describe("activeLineIndex", () => {
+  const times = [1, 3, 3, 7];
   it("is -1 before the first line and with no lines", () => {
-    expect(activeLineIndex(lines, 0.99)).toBe(-1);
+    expect(activeLineIndex(times, 0.99)).toBe(-1);
     expect(activeLineIndex([], 10)).toBe(-1);
   });
-  it("picks the last line that has started", () => {
-    expect(activeLineIndex(lines, 1)).toBe(0);
-    expect(activeLineIndex(lines, 2.9)).toBe(0);
-    expect(activeLineIndex(lines, 3)).toBe(2); // same timestamp: the later one wins
-    expect(activeLineIndex(lines, 100)).toBe(3);
+  it("picks the last line showing", () => {
+    expect(activeLineIndex(times, 1)).toBe(0);
+    expect(activeLineIndex(times, 2.9)).toBe(0);
+    expect(activeLineIndex(times, 3)).toBe(2); // same timestamp: the later one wins
+    expect(activeLineIndex(times, 100)).toBe(3);
+  });
+});
+
+describe("showTimes", () => {
+  /** A line sung from `time` to `end`; its duration runs to the next line, as the backend sends it. */
+  const sung = (time: number, end: number, until: number) => ({ time, text: "la la", duration: until - time, words: [{ time, text: "la" }, { time: end - 0.5, text: "la", duration: 0.5 }] });
+  const shows = (lines: Parameters<typeof showTimes>[0], lead = 2) => showTimes(lines, lead).map((t) => +t.toFixed(3));
+
+  it("shows the next line once this one is sung, when it starts soon", () => {
+    expect(shows([sung(10, 12, 13), sung(13, 15, 20)])[1]).toBe(12.2);
+  });
+  it("waits until the next line is within the lead", () => {
+    expect(shows([sung(10, 12, 30), sung(30, 32, 40)])[1]).toBe(28);
+  });
+  it("never cuts a line that is still being sung, nor shows one late", () => {
+    expect(shows([sung(10, 12.9, 13), sung(13, 15, 20)])[1]).toBe(13); // no time to settle
+    expect(shows([sung(10, 14, 13), sung(13, 15, 20)])[1]).toBe(13); // overlapping voices
+  });
+  it("keeps to the line's own time when nothing says where the last one ended", () => {
+    expect(shows([{ time: 10, text: "a", duration: 5 }, { time: 15, text: "b" }])[1]).toBe(15);
+  });
+  it("shows the first line ahead, and the line after a blank one", () => {
+    expect(shows([sung(10, 12, 14), { time: 14, text: "", duration: 16 }, sung(30, 32, 40)])).toEqual([8, 14, 28]);
+    expect(shows([{ time: 14, text: "" }, sung(15.5, 17, 20)])[1]).toBe(15); // the \u266a stays a second
+  });
+  it("is off at 0", () => {
+    expect(shows([sung(10, 12, 13), sung(13, 15, 20)], 0)).toEqual([10, 13]);
+  });
+  it("stays in order whatever the gaps", () => {
+    const lines = [sung(1, 1.1, 1.2), sung(1.2, 1.3, 1.3), { time: 1.3, text: "" }, sung(1.4, 5, 5), sung(5, 5, 5), sung(5, 6, 9)];
+    const t = showTimes(lines, 5);
+    expect(t).toEqual([...t].sort((a, b) => a - b));
   });
 });
 

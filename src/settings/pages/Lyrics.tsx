@@ -69,6 +69,7 @@ export function LyricsPage() {
   const identifyWithSearch = useSettings((s) => s.identifyWithSearch);
   const lookahead = useSettings((s) => s.lookahead);
   const nextLine = useSettings((s) => s.nextLine);
+  const lineLead = useSettings((s) => s.lineLead);
   const canSearch = useIdentifySearchSupport();
   const { globalOffset, trackOffsets } = useSettings((s) => s.sync);
   const track = useCurrentTrack();
@@ -85,6 +86,9 @@ export function LyricsPage() {
         </Row>
         <Row label="Show the next line" hint="A dim, smaller line under the current one. The strip gets one row taller.">
           <Switch label="Show the next line" checked={nextLine} onChange={settings.setNextLine} />
+        </Row>
+        <Row label="Change lines early" hint="Once a line has been sung, the next one shows up to this long before it starts. Needs word timing: without it, nothing says when a line ends.">
+          <Slider label="Change lines early" value={lineLead} min={0} max={5} step={0.25} format={(v) => (v === 0 ? "Off" : `${v.toFixed(2)} s`)} onChange={settings.setLineLead} />
         </Row>
       </Section>
 
