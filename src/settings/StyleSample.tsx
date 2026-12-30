@@ -2,32 +2,31 @@
  * A strip as the overlay draws it (the same stage, line, backdrop and CSS),
  * for the settings window: the live preview, and the style thumbnails.
  */
-import { useMemo, useRef, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useMemo, type ReactNode, type Ref } from "react";
 import { tokenize } from "../lib/timeline";
-import { Backdrop, Bar } from "../overlay/Backdrop";
+import { Bar } from "../overlay/Backdrop";
 import { LineView } from "../overlay/Line";
 import { NO_ROWS, type Rows } from "../overlay/rows";
-import { stageData, stageVars } from "../overlay/style";
+import { Stage } from "../overlay/Stage";
+import { stageVars } from "../overlay/style";
 import { defaultSettings, type LyricStyle, type Settings } from "../state/schema";
-import "../overlay/lyric.css";
 
 interface StripProps extends Pick<Settings, "lyric" | "translation" | "furigana"> {
   rows: Rows;
-  stageRef?: Ref<HTMLDivElement>;
-  style?: CSSProperties;
+  stageRef: Ref<HTMLDivElement>;
+  /** Which line shows: a new key brings it in with the style's motion. */
+  itemKey?: string;
   children: ReactNode;
 }
 
-export function SampleStrip({ lyric, translation, furigana, rows, stageRef, style, children }: StripProps) {
-  const item = useRef<HTMLDivElement>(null);
+export function SampleStrip({ lyric, translation, furigana, rows, stageRef, itemKey = "sample", children }: StripProps) {
   return (
-    <div className="relative w-full px-(--strip-x) py-(--pad)" style={{ ...stageVars({ lyric, translation, furigana, rows }), ...style }}>
+    <div className="relative w-full px-(--strip-x) py-(--pad)" style={stageVars({ lyric, translation, furigana, rows })}>
       <Bar kind={lyric.backdrop.kind} />
-      <div ref={stageRef} className="lyric-stage relative grid min-h-(--stage-min) w-full items-end" {...stageData(lyric, furigana)}>
-        <div ref={item} className="lyric-item w-full" data-fit="">
-          <div className="lyric-block">{children}</div>
-        </div>
-        <Backdrop kind={lyric.backdrop.kind} stage={item} watch={lyric.align} />
+      <div className="relative">
+        <Stage stageRef={stageRef} itemKey={itemKey} scroll={rows.next} lyric={lyric} furigana={furigana}>
+          {children}
+        </Stage>
       </div>
     </div>
   );

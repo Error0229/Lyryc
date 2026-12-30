@@ -2,49 +2,55 @@
  * Live overlay preview: the real LineView and stage variables, driven by a
  * small looping clock instead of the playhead.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { UNKNOWN } from "../lib/language";
-import { tokenize } from "../lib/timeline";
+import { activeLineIndex, showTimes, tokenize } from "../lib/timeline";
 import type { LyricLine, Span } from "../lib/types";
 import { LineView } from "../overlay/Line";
 import { useSettings } from "../state/settings";
 import { SampleStrip } from "./StyleSample";
 
-/** `lang` / `trLang`: the line's and its translation's language families (fonts by language). */
-const samples: Record<"en" | "ja", { line: LyricLine; spans?: Span[]; translation: string; lang: string; trLang: string }> = {
+interface SampleLine {
+  line: LyricLine;
+  spans?: Span[];
+  translation: string;
+}
+
+/** A line sung word by word from `time`, each word `pace` seconds. */
+const sung = (time: number, pace: number, words: string[], sep = " "): LyricLine => ({
+  time,
+  text: words.join(sep),
+  words: words.map((text, i) => ({ time: time + i * pace, duration: pace * 0.9, text })),
+});
+
+/** Two lines, so the change between them shows. `lang` / `trLang`: their and their translations' language families (fonts by language). */
+const samples: Record<"en" | "ja", { lines: SampleLine[]; lang: string; trLang: string }> = {
   en: {
     lang: UNKNOWN,
     trLang: "es",
-    line: {
-      time: 0,
-      duration: 4,
-      text: "Hold the light a little longer",
-      words: ["Hold", "the", "light", "a", "little", "longer"].map((text, i) => ({ time: 0.3 + i * 0.55, duration: 0.5, text })),
-    },
-    translation: "Sostén la luz un poco más",
+    lines: [
+      { line: sung(0.4, 0.5, ["Hold", "the", "light", "a", "little", "longer"]), translation: "Sostén la luz un poco más" },
+      { line: sung(4.4, 0.6, ["until", "the", "morning", "comes"]), translation: "hasta que llegue la mañana" },
+    ],
   },
   ja: {
     lang: "ja",
     trLang: UNKNOWN,
-    line: {
-      time: 0,
-      duration: 4,
-      text: "夜明けの駅で君を待つ",
-      words: ["夜明けの", "駅で", "君を", "待つ"].map((text, i) => ({ time: 0.3 + i * 0.8, duration: 0.75, text })),
-    },
-    spans: [
-      { text: "夜明", reading: "よあ" },
-      { text: "けの" },
-      { text: "駅", reading: "えき" },
-      { text: "で" },
-      { text: "君", reading: "きみ" },
-      { text: "を" },
-      { text: "待", reading: "ま" },
-      { text: "つ" },
+    lines: [
+      {
+        line: sung(0.4, 0.75, ["夜明けの", "駅で", "君を", "待つ"], ""),
+        spans: [{ text: "夜明", reading: "よあ" }, { text: "けの" }, { text: "駅", reading: "えき" }, { text: "で" }, { text: "君", reading: "きみ" }, { text: "を" }, { text: "待", reading: "ま" }, { text: "つ" }],
+        translation: "Waiting for you at the station at dawn",
+      },
+      {
+        line: sung(4.4, 0.8, ["白い", "息が", "溶ける"], ""),
+        spans: [{ text: "白", reading: "しろ" }, { text: "い" }, { text: "息", reading: "いき" }, { text: "が" }, { text: "溶", reading: "と" }, { text: "ける" }],
+        translation: "My white breath melts away",
+      },
     ],
-    translation: "Waiting for you at the station at dawn",
   },
 };
+const LOOP_SECONDS = 7.6;
 
 /** What the strip may sit on: a style that reads on one can vanish on another. */
 const DESKTOPS = {
@@ -54,38 +60,40 @@ const DESKTOPS = {
 };
 type Desktop = keyof typeof DESKTOPS;
 
-const LOOP_SECONDS = 4.6;
-
-/** Loop --t over the sample line while mounted. */
-function useLoop(ref: React.RefObject<HTMLElement | null>) {
+/** Loop --t over the sample lines while mounted; the line showing, changed when the overlay would. */
+function useLoop(ref: RefObject<HTMLElement | null>, lines: readonly SampleLine[], lead: number): number {
+  const [index, setIndex] = useState(0);
   useEffect(() => {
+    const times = showTimes(lines.map((l) => l.line), lead);
     const start = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
-      ref.current?.style.setProperty("--t", (((now - start) / 1000) % LOOP_SECONDS).toFixed(3));
+      const t = ((now - start) / 1000) % LOOP_SECONDS;
+      ref.current?.style.setProperty("--t", t.toFixed(3));
+      setIndex(Math.max(0, activeLineIndex(times, t)));
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [ref]);
+  }, [ref, lines, lead]);
+  return index;
 }
 
 export function Preview({ sample = "en", forceTranslation = false }: { sample?: "en" | "ja"; forceTranslation?: boolean }) {
-  const { lyric, translation, furigana, wordHighlight } = useSettings();
+  const { lyric, translation, furigana, wordHighlight, nextLine, lineLead } = useSettings();
   const ref = useRef<HTMLDivElement>(null);
   const [desktop, setDesktop] = useState<Desktop>("dark");
-  useLoop(ref);
+  const { lines, lang, trLang } = samples[sample];
+  const index = useLoop(ref, lines, lineLead);
 
-  const s = samples[sample];
+  const s = lines[index];
   const showTranslation = translation.enabled || forceTranslation;
   const ruby = sample === "ja" && furigana.enabled;
   const translatedOnly = showTranslation && translation.display === "translated";
-  const tokens = useMemo(
-    () =>
-      translatedOnly
-        ? tokenize(s.translation, 0, 4)
-        : tokenize(s.line.text, 0, 4, wordHighlight ? s.line.words : undefined, ruby ? s.spans : undefined),
-    [s, translatedOnly, wordHighlight, ruby],
-  );
-  const rows = { furigana: ruby && furigana.mode !== "replace", translation: showTranslation && translation.display === "bilingual", next: false };
+  const tokens = useMemo(() => {
+    const { time, text, words = [] } = s.line;
+    const end = time + words.length * (words[1].time - words[0].time);
+    return translatedOnly ? tokenize(s.translation, time, end) : tokenize(text, time, end, wordHighlight ? words : undefined, ruby ? s.spans : undefined);
+  }, [s, translatedOnly, wordHighlight, ruby]);
+  const rows = { furigana: ruby && furigana.mode !== "replace", translation: showTranslation && translation.display === "bilingual", next: nextLine };
 
   // Docked to the top of the page while the settings below it scroll, so each
   // change shows next to the control that made it. The page colour behind it
@@ -93,15 +101,18 @@ export function Preview({ sample = "en", forceTranslation = false }: { sample?: 
   return (
     <div className="sticky top-0 z-10 -mx-2 -mt-2 bg-bg px-2 pt-2 pb-3">
       <div aria-label="Overlay preview" className="relative flex min-h-40 items-center overflow-hidden rounded-lg py-8 shadow-1 transition-colors" style={{ background: DESKTOPS[desktop].css }}>
-        <SampleStrip lyric={{ ...lyric, fontSize: Math.min(lyric.fontSize, 2.25) }} translation={translation} furigana={furigana} rows={rows} stageRef={ref}>
+        <SampleStrip lyric={{ ...lyric, fontSize: Math.min(lyric.fontSize, 2.25) }} translation={translation} furigana={furigana} rows={rows} stageRef={ref} itemKey={`${index}`}>
           <LineView
             tokens={tokens}
             sub={showTranslation && !translatedOnly ? s.translation : null}
             plain={!wordHighlight}
             kana={furigana.mode === "replace"}
             display={translation.display}
-            lang={translatedOnly ? s.trLang : s.lang}
-            subLang={s.trLang}
+            lang={translatedOnly ? trLang : lang}
+            subLang={trLang}
+            next={lines[(index + 1) % lines.length].line.text}
+            nextRow={nextLine}
+            nextLang={lang}
           />
         </SampleStrip>
         <div role="group" aria-label="Preview over" className="absolute right-2 bottom-2 flex gap-1.5">

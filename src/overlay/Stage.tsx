@@ -2,7 +2,7 @@
  * The lyric stage: owns the --t variable and the line enter/exit transition.
  * React re-renders here only when the active line (or its content) changes.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { AnimatePresence, motion, type TargetAndTransition, type Variants } from "motion/react";
 import { duration, ease, spring, fade } from "../design/motion";
 import { activeLineIndex, showTimes } from "../lib/timeline";
@@ -116,18 +116,18 @@ interface Advance {
 }
 
 export interface StageProps {
-  stageRef: RefObject<HTMLDivElement | null>;
+  stageRef: Ref<HTMLDivElement>;
   /** Identity of what is shown; a new key animates the old line out. */
   itemKey: string;
   /** Lines advance by scrolling one row (the next-line row is showing). */
   scroll?: boolean;
-  retiming: boolean;
+  retiming?: boolean;
   lyric: LyricStyle;
   furigana: FuriganaPrefs;
   children: ReactNode;
 }
 
-export function Stage({ stageRef, itemKey, scroll = false, retiming, lyric, furigana, children }: StageProps) {
+export function Stage({ stageRef, itemKey, scroll = false, retiming = false, lyric, furigana, children }: StageProps) {
   const item = useRef<HTMLDivElement>(null);
   const step = useRowStep(item, itemKey);
   const advance: Advance = { scroll: scroll && step.current > 0, step: step.current, kind: lyric.lineMotion };
