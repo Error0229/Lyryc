@@ -5,21 +5,22 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { UNKNOWN } from "../lib/language";
 import { activeLineIndex, showTimes, tokenize } from "../lib/timeline";
-import type { LyricLine, Span } from "../lib/types";
+import type { Span } from "../lib/types";
 import { LineView } from "../overlay/Line";
 import { useSettings } from "../state/settings";
 import { DESKTOPS, useDesktop, type Desktop } from "./desktop";
 import { SampleStrip } from "./StyleSample";
 
 interface SampleLine {
-  line: LyricLine;
+  line: ReturnType<typeof sung>;
   spans?: Span[];
   translation: string;
 }
 
 /** A line sung word by word from `time`, each word `pace` seconds. */
-const sung = (time: number, pace: number, words: string[], sep = " "): LyricLine => ({
+const sung = (time: number, pace: number, words: string[], sep = " ") => ({
   time,
+  duration: words.length * pace,
   text: words.join(sep),
   words: words.map((text, i) => ({ time: time + i * pace, duration: pace * 0.9, text })),
 });
@@ -82,8 +83,8 @@ export function Preview({ sample = "en", forceTranslation = false }: { sample?: 
   const ruby = sample === "ja" && furigana.enabled;
   const translatedOnly = showTranslation && translation.display === "translated";
   const tokens = useMemo(() => {
-    const { time, text, words = [] } = s.line;
-    const end = time + words.length * (words[1].time - words[0].time);
+    const { time, duration, text, words } = s.line;
+    const end = time + duration;
     return translatedOnly ? tokenize(s.translation, time, end) : tokenize(text, time, end, wordHighlight ? words : undefined, ruby ? s.spans : undefined);
   }, [s, translatedOnly, wordHighlight, ruby]);
   const rows = { furigana: ruby && furigana.mode !== "replace", translation: showTranslation && translation.display === "bilingual", next: nextLine };
