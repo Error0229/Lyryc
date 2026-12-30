@@ -149,7 +149,7 @@ export interface Settings {
 export const defaultLyric: LyricStyle = {
   fontFamily: "Inter, system-ui, sans-serif",
   fonts: {},
-  fontSize: 2.5,
+  fontSize: 1.5,
   fontWeight: 500,
   lineHeight: 1.4,
   letterSpacing: 0,
