@@ -10,6 +10,7 @@ import { NO_ROWS, type Rows } from "../overlay/rows";
 import { Stage } from "../overlay/Stage";
 import { stageVars } from "../overlay/style";
 import { defaultSettings, type LyricStyle, type Settings } from "../state/schema";
+import { DESKTOPS, useDesktop } from "./desktop";
 
 interface StripProps extends Pick<Settings, "lyric" | "translation" | "furigana"> {
   rows: Rows;
@@ -41,12 +42,13 @@ const THUMB_WORDS = [
 /** The clock stands still there (the stage's own --t: 0 would hide it if set further out). */
 const stopped = (el: HTMLDivElement | null) => el?.style.setProperty("--t", "2.6");
 
-/** A style at a glance: the real rendering, at half size over a mid-grey desktop. */
+/** A style at a glance: the real rendering, at half size over the desktop the preview shows. */
 export function StyleThumb({ lyric }: { lyric: LyricStyle }) {
   const tokens = useMemo(() => tokenize("Sing with me", 0, 6, THUMB_WORDS), []);
   const { translation, furigana } = defaultSettings;
+  const desktop = useDesktop((s) => s.desktop);
   return (
-    <span aria-hidden className="relative flex h-16 items-center overflow-hidden rounded-sm bg-[linear-gradient(135deg,#66758c,#a3adbb)]">
+    <span aria-hidden className="relative flex h-16 items-center overflow-hidden rounded-sm transition-colors" style={{ background: DESKTOPS[desktop] }}>
       <span className="block w-[200%] shrink-0 origin-left scale-50">
         <SampleStrip lyric={{ ...lyric, fontSize: 2.2, align: "center" }} translation={translation} furigana={furigana} rows={NO_ROWS} stageRef={stopped}>
           <LineView tokens={tokens} sub={null} plain={false} kana={false} display="bilingual" />

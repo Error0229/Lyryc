@@ -8,6 +8,7 @@ import { activeLineIndex, showTimes, tokenize } from "../lib/timeline";
 import type { LyricLine, Span } from "../lib/types";
 import { LineView } from "../overlay/Line";
 import { useSettings } from "../state/settings";
+import { DESKTOPS, useDesktop, type Desktop } from "./desktop";
 import { SampleStrip } from "./StyleSample";
 
 interface SampleLine {
@@ -52,14 +53,6 @@ const samples: Record<"en" | "ja", { lines: SampleLine[]; lang: string; trLang: 
 };
 const LOOP_SECONDS = 7.6;
 
-/** What the strip may sit on: a style that reads on one can vanish on another. */
-const DESKTOPS = {
-  dark: { css: "radial-gradient(circle at 20% 20%, #3a3f4a, transparent 55%), radial-gradient(circle at 85% 80%, #2c3340, transparent 50%), #1f2228" },
-  light: { css: "linear-gradient(120deg, #eef1f5, #cfd8e3)" },
-  colourful: { css: "radial-gradient(circle at 15% 30%, #ffd166, transparent 45%), radial-gradient(circle at 60% 90%, #ef476f, transparent 50%), radial-gradient(circle at 90% 20%, #06d6a0, transparent 45%), #118ab2" },
-};
-type Desktop = keyof typeof DESKTOPS;
-
 /** Loop --t over the sample lines while mounted; the line showing, changed when the overlay would. */
 function useLoop(ref: RefObject<HTMLElement | null>, lines: readonly SampleLine[], lead: number): number {
   const [index, setIndex] = useState(0);
@@ -80,7 +73,7 @@ function useLoop(ref: RefObject<HTMLElement | null>, lines: readonly SampleLine[
 export function Preview({ sample = "en", forceTranslation = false }: { sample?: "en" | "ja"; forceTranslation?: boolean }) {
   const { lyric, translation, furigana, wordHighlight, nextLine, lineLead } = useSettings();
   const ref = useRef<HTMLDivElement>(null);
-  const [desktop, setDesktop] = useState<Desktop>("dark");
+  const { desktop, setDesktop } = useDesktop();
   const { lines, lang, trLang } = samples[sample];
   const index = useLoop(ref, lines, lineLead);
 
@@ -100,7 +93,7 @@ export function Preview({ sample = "en", forceTranslation = false }: { sample?: 
   // hides the rows scrolling underneath.
   return (
     <div className="sticky top-0 z-10 -mx-2 -mt-2 bg-bg px-2 pt-2 pb-3">
-      <div aria-label="Overlay preview" className="relative flex min-h-40 items-center overflow-hidden rounded-lg py-8 shadow-1 transition-colors" style={{ background: DESKTOPS[desktop].css }}>
+      <div aria-label="Overlay preview" className="relative flex min-h-40 items-center overflow-hidden rounded-lg py-8 shadow-1 transition-colors" style={{ background: DESKTOPS[desktop] }}>
         <SampleStrip lyric={{ ...lyric, fontSize: Math.min(lyric.fontSize, 2.25) }} translation={translation} furigana={furigana} rows={rows} stageRef={ref} itemKey={`${index}`}>
           <LineView
             tokens={tokens}
@@ -123,7 +116,7 @@ export function Preview({ sample = "en", forceTranslation = false }: { sample?: 
               aria-label={`Preview over a ${d} desktop`}
               aria-pressed={d === desktop}
               onClick={() => setDesktop(d)}
-              style={{ background: DESKTOPS[d].css }}
+              style={{ background: DESKTOPS[d] }}
               className="size-5 rounded-full shadow-1 ring-1 ring-white/50 outline-none focus-visible:ring-2 focus-visible:ring-focus aria-pressed:ring-2 aria-pressed:ring-accent"
             />
           ))}
