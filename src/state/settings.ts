@@ -59,6 +59,7 @@ export const settings = {
   setIdentifyWithSearch: (identifyWithSearch: boolean) => set({ identifyWithSearch }),
   setPrealign: (prealign: boolean) => set({ prealign }),
   setLookahead: (lookahead: boolean) => set({ lookahead }),
+  setLineLead: (lineLead: number) => set({ lineLead }),
   setNextLine: (nextLine: boolean) => set({ nextLine }),
   lyric: (p: Partial<LyricStyle>) => set((s) => ({ lyric: { ...s.lyric, ...p } })),
   backdrop: (p: Partial<Backdrop>) => set((s) => ({ lyric: { ...s.lyric, backdrop: { ...s.lyric.backdrop, ...p } } })),

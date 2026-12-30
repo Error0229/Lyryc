@@ -137,6 +137,8 @@ export interface Settings {
   lookahead: boolean;
   /** A dim, smaller row with the next line under the current one. */
   nextLine: boolean;
+  /** Once a line has been sung, the next one shows up to this many seconds before it starts. 0: when it starts. */
+  lineLead: number;
   lyric: LyricStyle;
   myStyles: SavedStyle[];
   translation: TranslationPrefs;
@@ -198,6 +200,7 @@ export const defaultSettings: Settings = {
   prealign: false,
   lookahead: true,
   nextLine: false,
+  lineLead: 2,
   lyric: defaultLyric,
   myStyles: [],
   translation: {

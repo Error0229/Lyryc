@@ -2,10 +2,10 @@
  * The lyric stage: owns the --t variable and the line enter/exit transition.
  * React re-renders here only when the active line (or its content) changes.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { AnimatePresence, motion, type TargetAndTransition, type Variants } from "motion/react";
 import { duration, ease, spring, fade } from "../design/motion";
-import { activeLineIndex } from "../lib/timeline";
+import { activeLineIndex, showTimes } from "../lib/timeline";
 import type { LyricLine } from "../lib/types";
 import type { FuriganaPrefs, LineMotion, LyricStyle } from "../state/schema";
 import { Backdrop } from "./Backdrop";
@@ -13,16 +13,17 @@ import { playhead } from "./playhead";
 import { stageData } from "./style";
 import "./lyric.css";
 
-/** Write --t every frame; report the active line index only when it changes. */
-export function useActiveLine(stage: RefObject<HTMLElement | null>, lines: readonly LyricLine[], offset: number): number {
+/** Write --t every frame; report the line to show only when it changes. It may come up to `lead` seconds before it is sung. */
+export function useActiveLine(stage: RefObject<HTMLElement | null>, lines: readonly LyricLine[], offset: number, lead: number): number {
+  const times = useMemo(() => showTimes(lines, lead), [lines, lead]);
   const [index, setIndex] = useState(-1);
-  const live = useRef({ lines, offset, index: -1, framed: lines });
+  const live = useRef({ times, offset, index: -1, framed: times });
 
   useLayoutEffect(() => {
-    live.current.lines = lines;
+    live.current.times = times;
     live.current.offset = offset;
     playhead.kick();
-  }, [lines, offset]);
+  }, [times, offset]);
 
   useEffect(
     () =>
@@ -30,13 +31,13 @@ export function useActiveLine(stage: RefObject<HTMLElement | null>, lines: reado
         const s = live.current;
         const time = t + s.offset;
         stage.current?.style.setProperty("--t", time.toFixed(3));
-        const i = activeLineIndex(s.lines, time);
+        const i = activeLineIndex(s.times, time);
         // Diagnostic (user report: lyrics jumping back and forth): the line
         // going backwards while the same lyrics play is never intended.
-        if (i >= 0 && i < s.index && s.lines === s.framed) {
-          console.warn(`[overlay] line went back ${s.index}→${i} at t=${time.toFixed(2)}s (line ${i} starts ${s.lines[i]?.time.toFixed(2)}s, offset ${s.offset}) | ${playhead.trail()}`);
+        if (i >= 0 && i < s.index && s.times === s.framed) {
+          console.warn(`[overlay] line went back ${s.index}→${i} at t=${time.toFixed(2)}s (line ${i} shows at ${s.times[i]?.toFixed(2)}s, offset ${s.offset}) | ${playhead.trail()}`);
         }
-        s.framed = s.lines; // new lyrics may legitimately start lower
+        s.framed = s.times; // new lyrics may legitimately start lower
         if (i !== s.index) {
           s.index = i;
           setIndex(i);
@@ -115,18 +116,18 @@ interface Advance {
 }
 
 export interface StageProps {
-  stageRef: RefObject<HTMLDivElement | null>;
+  stageRef: Ref<HTMLDivElement>;
   /** Identity of what is shown; a new key animates the old line out. */
   itemKey: string;
   /** Lines advance by scrolling one row (the next-line row is showing). */
   scroll?: boolean;
-  retiming: boolean;
+  retiming?: boolean;
   lyric: LyricStyle;
   furigana: FuriganaPrefs;
   children: ReactNode;
 }
 
-export function Stage({ stageRef, itemKey, scroll = false, retiming, lyric, furigana, children }: StageProps) {
+export function Stage({ stageRef, itemKey, scroll = false, retiming = false, lyric, furigana, children }: StageProps) {
   const item = useRef<HTMLDivElement>(null);
   const step = useRowStep(item, itemKey);
   const advance: Advance = { scroll: scroll && step.current > 0, step: step.current, kind: lyric.lineMotion };

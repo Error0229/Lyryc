@@ -280,7 +280,7 @@ function MotionTab({ style }: { style: LyricStyle }) {
           ]}
         />
       </Row>
-      <Row label="New line" hint={nextLine ? "Not used while \u201cShow the next line\u201d is on: lines scroll up instead." : "How each line comes in. The preview above repeats one line, so watch the overlay."}>
+      <Row label="New line" hint={nextLine ? "Not used while \u201cShow the next line\u201d is on: lines scroll up instead." : "How each line comes in."}>
         <Select<LineMotion>
           label="New line"
           value={style.lineMotion}
