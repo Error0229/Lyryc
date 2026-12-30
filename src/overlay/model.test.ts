@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { lineKeys } from "../lib/lyrics";
-import { defaultSettings } from "../state/schema";
+import { matchPreset, overlayPresets } from "../design/overlayPresets";
+import { defaultSettings, type Backdrop } from "../state/schema";
 import { lineModel, type ModelInput } from "./model";
-import { NO_ROWS } from "./rows";
+import { NO_ROWS, ROOM_PX } from "./rows";
 import { stageVars, textShadow } from "./style";
 
 const lines = [
@@ -74,14 +75,41 @@ describe("stageVars", () => {
     expect(min({ ...NO_ROWS, next: true })).toBeGreaterThan(plain);
   });
 
-  it("maps background opacity to an alpha colour", () => {
-    const v = stageVars({ ...base, lyric: { ...base.lyric, background: "#000000", backgroundOpacity: 50 } });
-    expect(v["--strip-bg" as never]).toBe("#00000080");
+  it("gives the backdrop its opacity, and its second colour the same", () => {
+    const fill = (b: Partial<Backdrop>) => stageVars({ ...base, lyric: { ...base.lyric, backdrop: { ...base.lyric.backdrop, color: "#000000", opacity: 0.5, ...b } } })["--bd-fill" as never];
+    expect(fill({})).toBe("#00000080");
+    expect(fill({ gradient: true, color2: "#ff0000" })).toBe("linear-gradient(135deg, #00000080, #ff000080)");
   });
 
-  it("turns the shadow off cleanly", () => {
-    expect(textShadow(false, "#000", 10)).toBe("none");
-    expect(textShadow(true, "#000000", 0)).toBe("none");
-    expect(textShadow(true, "#000000", 16)).toContain("16px");
+  it("keeps the softest halo inside the window's room, on every side", () => {
+    const lyric = { ...base.lyric, padding: 0, backdrop: { ...base.lyric.backdrop, kind: "halo" as const, softness: 24 } };
+    const vars = stageVars({ ...base, lyric }) as Record<string, string>;
+    const reach = 2.5 * 24;
+    expect(reach).toBeLessThanOrEqual(ROOM_PX);
+    // At the sides the words stop short of the edge by the halo's own padding and reach.
+    expect(parseFloat(vars["--strip-x"])).toBeGreaterThanOrEqual(parseFloat(vars["--pad-x"]) + reach);
+  });
+
+  it("casts the outline and the shadow together, or nothing", () => {
+    const l = { ...base.lyric, outline: false, shadow: false };
+    expect(textShadow(l)).toBe("none");
+    expect(textShadow({ ...l, shadow: true, shadowBlur: 16, shadowOffset: 3 })).toContain("0 3px 16px");
+    const both = textShadow({ ...l, outline: true, outlineColor: "#112233", outlineWidth: 0.1, shadow: true });
+    expect(both.startsWith("0.1000em 0.0000em 0 #112233")).toBe(true);
+  });
+});
+
+describe("presets", () => {
+  it("are recognised once applied, and keep the user's type and motion", () => {
+    const mine = { ...defaultSettings.lyric, fontSize: 3, wordMotion: "pop" as const };
+    for (const p of overlayPresets) {
+      const style = { ...mine, ...p.style };
+      expect(matchPreset(style)).toBe(p.id);
+      expect(style).toMatchObject({ fontSize: 3, wordMotion: "pop" });
+    }
+  });
+
+  it("include the default look", () => {
+    expect(matchPreset(defaultSettings.lyric)).toBe("halo");
   });
 });

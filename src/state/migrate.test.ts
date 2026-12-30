@@ -9,7 +9,6 @@ import {
   seedFromLegacy,
   SETTINGS_KEY,
   type KV,
-  upgradeSettings,
 } from "./migrate";
 import { defaultSettings } from "./schema";
 
@@ -98,8 +97,7 @@ describe("fromLegacy", () => {
       shadow: false,
       glow: true,
       glowColor: "#00f5ff",
-      background: "#0a0a0a",
-      backgroundOpacity: 50,
+      backdrop: { kind: "bar", color: "#0a0a0a", opacity: 0.5 },
       lineHeight: 1.5,
       letterSpacing: 0.05,
     });
@@ -148,7 +146,7 @@ describe("fromLegacy", () => {
       ...defaultSettings,
       theme: defaultSettings.theme,
       // The old app had no backdrop: an upgraded setup keeps its look.
-      lyric: { ...defaultSettings.lyric, scrim: 0 },
+      lyric: { ...defaultSettings.lyric, backdrop: { ...defaultSettings.lyric.backdrop, kind: "none" } },
     });
   });
 });
@@ -216,17 +214,5 @@ describe("legacy API keys", () => {
     const send = vi.fn().mockRejectedValue("command llm_import_legacy_keys not found");
     expect(await importLegacyKeys(kv, send)).toBe("failed");
     expect(findLegacyKeys(kv)).toEqual({ githubApiKey: "ghp_secret", geminiApiKey: "AIza_secret" });
-  });
-});
-
-describe("upgradeSettings", () => {
-  it("keeps an existing setup's look: the soft backdrop stays off for v1 settings", () => {
-    const v1 = { theme: "dark", lyric: { fontSize: 3, backgroundOpacity: 20 } };
-    expect(upgradeSettings(v1, 1)).toEqual({ theme: "dark", lyric: { fontSize: 3, backgroundOpacity: 20, scrim: 0 } });
-  });
-
-  it("leaves current settings alone", () => {
-    const v2 = { lyric: { scrim: 0.4 } };
-    expect(upgradeSettings(v2, 2)).toEqual(v2);
   });
 });

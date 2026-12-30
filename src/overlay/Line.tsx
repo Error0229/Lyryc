@@ -28,6 +28,12 @@ function TokenView({ tok, plain, kana }: { tok: Token; plain: boolean; kana: boo
   const text = <Text tok={tok} kana={kana} />;
   return (
     <span className="tok" style={style}>
+      <span className="tok-under" aria-hidden>
+        {text}
+      </span>
+      <span className="tok-glow" aria-hidden>
+        {text}
+      </span>
       <span className="tok-base">{text}</span>
       {/* The lit copy: highlighted, then dimmed to the sung colour, as two fronts on one layer. */}
       {!plain && (
@@ -44,27 +50,41 @@ const STATUS_RESERVE_EM = 1;
 
 /**
  * Scale a nowrap line down to fit its box instead of wrapping (no resize per
- * line). It measures the words alone and always keeps room for the status
- * slot at each end, so a status icon coming or going never rescales the line.
+ * line). It measures the words alone, against the `data-fit` box around it, and
+ * keeps `reserveEm` free at each end: the lyric's for the status slot, so a
+ * status icon coming or going never rescales the line.
  */
-function useFitWidth(tokens: readonly Token[]) {
+function useFitWidth(content: unknown, reserveEm = 0) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     const words = el?.firstElementChild as HTMLElement | null;
-    const box = el?.parentElement;
+    const box = el?.closest<HTMLElement>("[data-fit]");
     if (!el || !words || !box) return;
     const fit = () => {
-      const reserve = 2 * STATUS_RESERVE_EM * parseFloat(getComputedStyle(el).fontSize);
+      const reserve = 2 * reserveEm * parseFloat(getComputedStyle(el).fontSize);
       el.style.setProperty("--fit", String(Math.min(1, box.clientWidth / Math.max(words.offsetWidth + reserve, 1))));
     };
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(box);
     return () => ro.disconnect();
-  }, [tokens]);
+  }, [content, reserveEm]);
   return ref;
 }
+
+/** A row of plain words (translation, next line), scaled to fit like the lyric. */
+function Words({ text }: { text: string }) {
+  const ref = useFitWidth(text);
+  return (
+    <span ref={ref} className="lyric-line">
+      <span className="lyric-words">{text}</span>
+    </span>
+  );
+}
+
+/** Side by side, the two halves meet in the middle whatever the alignment. */
+const half = (align: "left" | "right") => ({ "--lyric-align": align, "--lyric-origin": align }) as CSSProperties;
 
 /** A row in a language: its `lang`, and its language's font when it has one (Latin script keeps the stage's). */
 function inLanguage(code: string | undefined): { lang?: string; style?: CSSProperties } {
@@ -93,11 +113,13 @@ export interface LineViewProps {
 }
 
 export const LineView = memo(function LineView({ tokens, sub, plain, kana, display, awaitSub = false, next = null, nextRow = false, status = null, lang, subLang, nextLang }: LineViewProps) {
-  const ref = useFitWidth(tokens);
+  const ref = useFitWidth(tokens, STATUS_RESERVE_EM);
   const side = display === "side-by-side" && sub;
+  const main = inLanguage(lang);
+  const subL = inLanguage(subLang);
   return (
-    <div className={side ? "flex items-baseline justify-center gap-[1em]" : "block"}>
-      <div className={side ? "lyric-main min-w-0 flex-1 text-right" : "lyric-main"} {...inLanguage(lang)}>
+    <div className={side ? "lyric-side flex items-baseline gap-[1em]" : "block"}>
+      <div className={side ? "lyric-main min-w-0 flex-1" : "lyric-main"} data-fit={side ? "" : undefined} lang={main.lang} style={{ ...main.style, ...(side && half("right")) }}>
         <span ref={ref} className="lyric-line" data-plain={plain || undefined}>
           <span className="lyric-words">
             {tokens.map((tok, i) => (
@@ -108,8 +130,8 @@ export const LineView = memo(function LineView({ tokens, sub, plain, kana, displ
         </span>
       </div>
       {sub && (
-        <span className={side ? "lyric-translation min-w-0 flex-1 text-left" : "lyric-translation"} {...inLanguage(subLang)}>
-          {sub}
+        <span className={side ? "lyric-translation min-w-0 flex-1" : "lyric-translation"} data-fit={side ? "" : undefined} lang={subL.lang} style={{ ...subL.style, ...(side && half("left")) }}>
+          <Words text={sub} />
         </span>
       )}
       {!sub && awaitSub && (
@@ -119,7 +141,7 @@ export const LineView = memo(function LineView({ tokens, sub, plain, kana, displ
       )}
       {nextRow && (
         <span className="lyric-next" aria-hidden={!next} {...inLanguage(nextLang)}>
-          {next || "\u00a0"}
+          <Words text={next || "\u00a0"} />
         </span>
       )}
     </div>

@@ -17,6 +17,18 @@
   line-height: var(--lyric-lh);
   letter-spacing: var(--lyric-ls);
   text-align: var(--lyric-align);
+  font-style: var(--lyric-style);
+  text-transform: var(--lyric-case);
+  isolation: isolate; /* the backdrop's z-index: -1 stays in here */
+}
+
+/* Every row's words sit in a one-cell grid, so a line too wide for it (scaled down to fit) still overflows evenly. */
+.lyric-main,
+.lyric-translation,
+.lyric-next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: var(--lyric-align);
 }
 
 .lyric-line {
@@ -39,69 +51,120 @@
 }
 
 /*
- * Each glyph is drawn once and casts one shadow. The base layer carries the
- * shadow; once its word is swept, its glyph turns transparent (a transparent
- * glyph still casts its text-shadow), so its translucent "upcoming" colour
- * never shows as a fringe around the words drawn over it. The lit layer on top
- * casts no shadow (only the user's opt-in glow). Never two opaque copies of a
- * glyph stacked: their anti-aliased edges would add up and the word would look
- * bolder, as if highlighted twice.
+ * A word is up to four stacked copies, each with one job:
+ *   .tok-under  invisible glyphs casting the outline and shadow
+ *   .tok-glow   invisible glyphs casting the glow, which lights with the word
+ *   .tok-base   the word not yet sung (transparent once swept, so its colour
+ *               never shows as a fringe around the lit copy)
+ *   .tok-fill   the lit word
+ * The first two are at z-index -1 inside the line, so no word's shadow or glow
+ * falls on its neighbours' glyphs. Never two visible copies of a glyph stacked:
+ * their anti-aliased edges would add up and the word would look bolder.
  */
-.tok-base {
-  color: color-mix(in srgb, var(--lyric-upcoming) calc(clamp(0, (1 - var(--p)) * 1000, 1) * 100%), transparent);
-  text-shadow: var(--lyric-shadow);
-}
-
-.tok-fill {
+.tok-under,
+.tok-glow {
   position: absolute;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
+  /* As the word itself starts: the stage's centring must not shift the copy. */
+  text-align: left;
+  color: transparent;
+}
+.tok-under,
+.tok-under rt {
+  text-shadow: var(--lyric-shadow); /* again on rt: em sizes are its own */
+}
+/* Full while the word is sung, then it settles to a third. */
+.tok-glow {
   text-shadow: var(--lyric-glow);
+  opacity: calc(var(--p) * (1 - 0.65 * var(--q)));
+}
+.lyric-line[data-plain] .tok-glow {
+  opacity: 1;
+}
+.tok-base {
+  color: color-mix(in srgb, var(--lyric-upcoming) calc(clamp(0, (1 - var(--p)) * 1000, 1) * 100%), transparent);
 }
 
 /*
  * The lit layer, one copy of the word, with two fronts moving left to right:
  *
  *  - the highlight (--p): a counter-translated window, the window sliding
- *    right while the text stays put. Its front edge is feathered over 0.16em
- *    (a static mask, riding along at no per-frame cost); the window reaches
- *    0.16em past the token, so once the word is lit that feathered strip is
- *    empty space, not its last letter.
+ *    right while the text stays put. Its front edge is feathered over --edge
+ *    (a static mask, riding along at no per-frame cost).
  *  - the dimming (--q): the same copy's colour, active ahead of the front and
- *    sung behind it, with the same 0.16em feather: a gradient painted through
- *    the glyphs (background-clip: text). One copy, so the dim never thickens
- *    the word; it starts when the word is done and moves at the word's pace.
+ *    sung behind it, with the same feather: a gradient painted through the
+ *    glyphs (background-clip: text). One copy, so the dim never thickens the
+ *    word; it starts when the word is done and moves at the word's pace.
  *
- * The gradient is in the window's own width (the token + 0.16em): sung up to
- * q·100% − 0.16em, active from q·100%. At q = 1 the last glyph (ending at
- * 100% − 0.16em) is all sung.
+ * The window reaches --edge past the word on both sides (room for the feather,
+ * and for an italic's overhang) and --over above and below it (tall glyphs in
+ * a tight line height). The dimming gradient is in the window's own width:
+ * sung up to q·100% − edge, so at q = 1 the last glyph is all sung.
  */
 .tok-fill {
-  --edge: 0.16em;
-  right: calc(-1 * var(--edge));
+  --edge: 0.18em;
+  --over: 0.35em;
+  position: absolute;
+  inset: calc(-1 * var(--over)) calc(-1 * var(--edge));
   overflow: hidden;
+  pointer-events: none;
   transform: translateX(calc((var(--p) - 1) * 100%));
   mask-image: linear-gradient(90deg, #000 calc(100% - var(--edge)), transparent);
 }
 .tok-fill-in {
   display: block;
-  /* The window is 0.16em wider than the token: the stage's centring would
-     set this copy 0.08em right of the glyph under it, a visible double. */
+  padding: 0 var(--edge);
+  /* A border, not padding: furigana on a first line would move up into padding. */
+  border: solid transparent;
+  border-width: var(--over) 0;
+  background-origin: border-box;
   text-align: left;
   transform: translateX(calc((1 - var(--p)) * 100%));
   color: transparent;
-  background-image: linear-gradient(
-    90deg,
-    var(--lyric-sung) calc(var(--q) * 100% - var(--edge)),
-    var(--lyric-active) calc(var(--q) * 100%)
-  );
+  background-image:
+    linear-gradient(transparent 30%, var(--lyric-gradient) 78%),
+    linear-gradient(90deg, var(--lyric-sung) calc(var(--q) * 100% - var(--edge)), var(--lyric-active) calc(var(--q) * 100%));
   -webkit-background-clip: text;
   background-clip: text;
+}
+
+/* "Whole word": it lights up at once, over a moment, instead of left to right. */
+[data-sweep="word"] .tok-fill {
+  opacity: clamp(0, (var(--t) - var(--ws)) / 0.14, 1);
+  transform: none;
+  mask-image: none;
+}
+[data-sweep="word"] .tok-fill-in {
+  transform: none;
+}
+[data-sweep="word"] .tok-base {
+  color: color-mix(in srgb, var(--lyric-upcoming) calc(clamp(0, (var(--ws) + 0.14 - var(--t)) * 1000, 1) * 100%), transparent);
+}
+
+/* The word being sung rises or swells, and settles back as it dims. */
+[data-word] .tok {
+  --k: calc(min(var(--p) * 4, 1) * (1 - var(--q)));
+}
+[data-word="lift"] .tok {
+  translate: 0 calc(-0.1em * var(--k));
+}
+[data-word="pop"] .tok {
+  transform-origin: 50% 75%;
+  scale: calc(1 + 0.09 * var(--k));
 }
 
 /* Plain mode: one layer, one colour. */
 .lyric-line[data-plain] .tok-base {
   color: var(--lyric-text);
+}
+[data-gradient] .lyric-line[data-plain] .tok-base {
+  display: inline-block;
+  color: transparent;
+  background: linear-gradient(transparent 20%, var(--lyric-gradient) 88%), var(--lyric-text);
+  -webkit-background-clip: text;
+  background-clip: text;
 }
 
 /* Furigana. */
@@ -123,7 +186,6 @@
 }
 
 .lyric-translation {
-  display: block;
   font-size: calc(var(--tr-scale) * 1em);
   font-weight: 400;
   line-height: 1.3;
@@ -134,12 +196,9 @@
 }
 /* The next-line preview: dim, smaller, never swept (rows.ts NEXT_SCALE). */
 .lyric-next {
-  display: block;
-  overflow: hidden;
   font-size: 0.62em;
   line-height: 1.3;
   color: var(--lyric-text);
-  text-overflow: ellipsis;
   text-shadow: var(--lyric-shadow);
   white-space: nowrap;
   opacity: 0.42;
@@ -170,11 +229,18 @@
 .lyric-card {
   display: grid;
   justify-items: var(--lyric-align);
-  text-shadow: var(--lyric-shadow);
   color: var(--lyric-text);
 }
+/* Cut off with an ellipsis, but a little outside the words, so their shadow isn't. */
+.lyric-card-title,
+.lyric-card-sub {
+  --bleed: 0.8em;
+  max-width: calc(100% + 2 * var(--bleed));
+  margin: calc(-1 * var(--bleed));
+  padding: var(--bleed);
+  text-shadow: var(--lyric-shadow);
+}
 .lyric-card-title {
-  max-width: 100%;
   overflow: hidden;
   font-size: 0.7em;
   line-height: 1.25;
@@ -183,7 +249,6 @@
   opacity: 0.78;
 }
 .lyric-card-sub {
-  max-width: 100%;
   overflow: hidden;
   font-size: max(0.4em, 12px);
   font-weight: 400;
@@ -201,13 +266,56 @@
   opacity: 0.5;
 }
 
-/* A feathered dark backdrop behind the words, for light and busy desktops (opacity only). */
-.lyric-scrim {
+/*
+ * The backdrop. Halo and box follow the words (Backdrop.tsx measures them:
+ * --bx, --bw), at the strip's height; the bar is the whole strip. The halo is a
+ * blurred patch: it fades into the window's room around the strip, and
+ * nothing in between may clip it.
+ */
+.lyric-backdrop {
+  position: absolute;
+  inset-block: calc(-1 * var(--pad));
+  left: calc(var(--bx) - var(--pad-x));
+  z-index: -1;
+  width: calc(var(--bw) + 2 * var(--pad-x));
+  pointer-events: none;
+  background: var(--bd-fill);
+  transition:
+    left var(--dur-slow) var(--ease-standard),
+    width var(--dur-slow) var(--ease-standard),
+    opacity var(--dur-slow) var(--ease-standard);
+}
+.lyric-backdrop[data-empty] {
+  opacity: 0;
+}
+.lyric-backdrop[data-kind="halo"] {
+  border-radius: 999px;
+  filter: blur(var(--bd-soft));
+}
+.lyric-backdrop[data-kind="box"],
+.lyric-bar {
+  border: var(--bd-border) solid var(--bd-border-color);
+  border-radius: var(--bd-radius);
+  background-clip: padding-box;
+}
+.lyric-bar {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse 58% 75% at 50% 55%, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.42) 45%, transparent 78%);
-  opacity: var(--scrim);
+  background: var(--bd-fill) padding-box;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--bd-fade), #000 calc(100% - var(--bd-fade)), transparent);
+}
+/* The line's own box: as wide as its widest row, never wider than the stage. */
+.lyric-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: var(--lyric-align);
+}
+.lyric-block {
+  max-width: 100%;
+}
+.lyric-block:has(> .lyric-side) {
+  width: 100%;
 }
 
 /* The status icon: shape says the state; motion (transform/opacity) says it is working. */
@@ -311,7 +419,7 @@
  * After a timing swap the fill eases to the new position instead of jumping.
  * Transitions retarget every frame, so this only adds a brief lag.
  */
-.lyric-stage[data-retiming] :is(.tok-fill, .tok-fill-in) {
+.lyric-stage[data-retiming] :is(.tok-fill, .tok-fill-in, .tok-glow) {
   transition:
     transform var(--dur-retime) var(--ease-out),
     opacity var(--dur-retime) var(--ease-out);
@@ -324,6 +432,13 @@
   }
   .tok {
     --q: clamp(0, (var(--t) - var(--wd)) * 1000, 1);
+  }
+  .tok {
+    translate: none !important;
+    scale: none !important;
+  }
+  .lyric-backdrop {
+    transition: none;
   }
   [data-advance] .lyric-main,
   [data-motion] .status-icon,
