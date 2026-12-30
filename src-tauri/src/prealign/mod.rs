@@ -545,19 +545,19 @@ fn answer(lyrics: &Lyrics, outcome: &Result<&'static str, Failure>, cached: Alig
 }
 
 /// The video's audio. One that plays only for the account (the user's own
-/// upload) is fetched again with the browser's sign-in.
+/// upload, or a Music Premium song) is fetched again with the browser's sign-in.
 async fn fetch(paths: &assets::Paths, video_id: &str) -> Result<ytdlp::Audio, String> {
     let (exe, tmp) = (paths.ytdlp(), paths.tmp());
-    match ytdlp::fetch(&exe, &tmp, video_id, None).await {
-        Err(e) if ytdlp::is_private(&e) => {
-            let jar = crate::cookies::youtube(&tmp, video_id).await.map_err(|why| format!("it's a private video, and {why}"))?;
-            ytdlp::fetch(&exe, &tmp, video_id, Some(&jar.path)).await.map_err(|e| match ytdlp::is_private(&e) {
-                true => "it's a private video that the account signed in to YouTube in the browser can't play".into(),
-                false => e,
-            })
-        }
-        other => other,
-    }
+    let refused = match ytdlp::fetch(&exe, &tmp, video_id, None).await {
+        Err(e) => e,
+        ok => return ok,
+    };
+    let Some(kind) = ytdlp::account_only(&refused) else { return Err(refused) };
+    let jar = crate::cookies::youtube(&tmp, video_id).await.map_err(|why| format!("it's {kind}, and {why}"))?;
+    ytdlp::fetch(&exe, &tmp, video_id, Some(&jar.path)).await.map_err(|e| match ytdlp::account_only(&e) {
+        Some(kind) => format!("it's {kind} that the account signed in to YouTube in the browser can't play"),
+        None => e,
+    })
 }
 
 fn check_cancel() -> Result<(), Failure> {

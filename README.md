@@ -73,8 +73,9 @@ limit is safest. With no working keyring, Lyryc falls back to plain text in
 translate. Lyrics lookups send the title, artist and length to the lyrics sites.
 Word timing downloads the song's audio, aligns it locally and deletes it. The
 extension talks only to the app, on `localhost:8765`. Your own uploads to
-YouTube Music are private videos, so for those the extension lends the app the
-browser's YouTube cookies (its `cookies` permission). They are used for that
+YouTube Music are private videos, and some songs play only for Music Premium
+members, so for those the extension lends the app the browser's YouTube cookies
+(its `cookies` permission). They are used for that
 one download, written to a temporary file deleted right after, and never logged.
 
 ## What Lyryc remembers
