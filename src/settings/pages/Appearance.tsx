@@ -248,7 +248,7 @@ function BackdropTab({ style }: { style: LyricStyle }) {
 }
 const BACKDROP_HINT: Record<BackdropKind, string> = {
   none: "Only the words. Give them an outline or a shadow.",
-  halo: "A soft patch that follows the words and fades out around them.",
+  halo: "A soft shade along the strip, darkest behind the words. It stays put as lines change.",
   box: "A box as wide as the line.",
   bar: "The whole strip.",
 };

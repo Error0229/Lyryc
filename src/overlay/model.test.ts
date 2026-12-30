@@ -81,13 +81,10 @@ describe("stageVars", () => {
     expect(fill({ gradient: true, color2: "#ff0000" })).toBe("linear-gradient(135deg, #00000080, #ff000080)");
   });
 
-  it("keeps the softest halo inside the window's room, on every side", () => {
+  it("keeps the softest halo inside the window's room", () => {
     const lyric = { ...base.lyric, padding: 0, backdrop: { ...base.lyric.backdrop, kind: "halo" as const, softness: 24 } };
     const vars = stageVars({ ...base, lyric }) as Record<string, string>;
-    const reach = 2.5 * 24;
-    expect(reach).toBeLessThanOrEqual(ROOM_PX);
-    // At the sides the words stop short of the edge by the halo's own padding and reach.
-    expect(parseFloat(vars["--strip-x"])).toBeGreaterThanOrEqual(parseFloat(vars["--pad-x"]) + reach);
+    expect(parseFloat(vars["--halo-reach"])).toBeLessThanOrEqual(ROOM_PX);
   });
 
   it("casts the outline and the shadow together, or nothing", () => {

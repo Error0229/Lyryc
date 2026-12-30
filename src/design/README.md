@@ -119,14 +119,16 @@ Move mode marks the strip with a solid brand ring and the width grips. Nothing
 in Move mode covers the lyrics.
 
 **Nothing clips the strip.** Halos, shadows and glows fade out in the room around
-it. The halo's softness stops at 24 px because a blur shows to about 2.5 times
-its radius, which is `ROOM_PX`; at the sides, `--strip-x` keeps the words that
-far from the window's edge.
+it. The halo's softness stops at 24 px because it reaches 2.5 times that far
+above and below, which is `ROOM_PX`.
 
 **The backdrop** (`overlay/Backdrop.tsx`): none, halo, box or bar. Halo and box are
-one element for the whole song, as wide as the current line's widest row, gliding
-to each new width (the one place that animates layout: a scaled box would bend its
-corners). It is behind words only, never an icon alone. A window can't blur the
+one element for the whole song. The halo runs the strip's full width and stays the
+same for every line: a shade that resized with the words would draw the eye to
+itself. It eases out to every side, with its dark part where the words are aligned.
+The box is as wide as the current line's widest row and glides to each new width
+(the one place that animates layout: a scaled box would bend its corners). Both are
+behind words only, never an icon alone. A window can't blur the
 desktop behind it, so there is no frosted glass.
 
 **A word's layers** (`lyric.css`): shadow and outline, glow, the word to come, the

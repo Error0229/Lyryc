@@ -41,7 +41,7 @@ describe("songRows", () => {
 });
 
 describe("stripHeight", () => {
-  const lyric = defaultSettings.lyric; // 2.5rem, line height 1.4
+  const lyric = { ...defaultSettings.lyric, fontSize: 2.5 }; // line height 1.4
 
   it("adds each reserved row to the line", () => {
     expect(rowsEm(NO_ROWS, 1.4, 0.5, 0.6)).toBeCloseTo(1.4);
