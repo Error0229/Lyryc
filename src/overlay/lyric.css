@@ -267,10 +267,10 @@
 }
 
 /*
- * The backdrop. Halo and box follow the words (Backdrop.tsx measures them:
- * --bx, --bw), at the strip's height; the bar is the whole strip. The halo is a
- * blurred patch: it fades into the window's room around the strip, and
- * nothing in between may clip it.
+ * The backdrop. The box follows the words (Backdrop.tsx measures them: --bx,
+ * --bw), at the strip's height; the halo and the bar are the whole strip, the
+ * same for every line. The halo fades out in the window's room above and below
+ * the strip, and nothing in between may clip it.
  */
 .lyric-backdrop {
   position: absolute;
@@ -289,8 +289,11 @@
   opacity: 0;
 }
 .lyric-backdrop[data-kind="halo"] {
-  border-radius: 999px;
-  filter: blur(var(--bd-soft));
+  inset-block: calc(-1 * (var(--pad) + var(--halo-reach)));
+  left: calc(-1 * var(--strip-x));
+  width: calc(100% + 2 * var(--strip-x));
+  mask-image: var(--halo-mask);
+  mask-composite: intersect;
 }
 .lyric-backdrop[data-kind="box"],
 .lyric-bar {

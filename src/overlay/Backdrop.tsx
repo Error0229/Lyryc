@@ -1,7 +1,8 @@
 /**
- * What is behind the words. Halo and box are as wide as the words: one element
- * for the whole song that glides to each new line's width (one per line would
- * dip in the middle of every crossfade). The bar is the strip itself.
+ * What is behind the words. Halo and box are one element for the whole song (one
+ * per line would dip in the middle of every crossfade), gone while there are no
+ * words. The box glides to each new line's width; the halo is as wide as the
+ * strip and stays put. The bar is the strip itself.
  */
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { BackdropKind } from "../state/schema";
@@ -9,7 +10,7 @@ import type { BackdropKind } from "../state/schema";
 /** Goes inside the stage, after the line (it measures it on mounting; CSS puts it behind). `stage` holds the current `.lyric-block`; `watch` changes when it does, or when it moves without resizing (alignment). */
 export function Backdrop({ kind, stage, watch }: { kind: BackdropKind; stage: RefObject<HTMLElement | null>; watch: unknown }) {
   const ref = useRef<HTMLDivElement>(null);
-  const follows = kind === "halo" || kind === "box";
+  const behindWords = kind === "halo" || kind === "box";
   useLayoutEffect(() => {
     const el = ref.current;
     const block = stage.current?.querySelector<HTMLElement>(".lyric-block");
@@ -28,8 +29,8 @@ export function Backdrop({ kind, stage, watch }: { kind: BackdropKind; stage: Re
     ro.observe(block);
     ro.observe(stage.current!);
     return () => ro.disconnect();
-  }, [follows, stage, watch]);
-  return follows ? <div ref={ref} aria-hidden className="lyric-backdrop" data-kind={kind} data-empty="" /> : null;
+  }, [behindWords, stage, watch]);
+  return behindWords ? <div ref={ref} aria-hidden className="lyric-backdrop" data-kind={kind} data-empty="" /> : null;
 }
 
 /** The bar, filling the strip. */

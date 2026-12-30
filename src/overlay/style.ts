@@ -38,20 +38,35 @@ export function textShadow(l: LyricStyle): string {
   return layers.join(", ") || "none";
 }
 
-/** How far a blur is still visible, in multiples of its radius. */
-const BLUR_REACH = 2.5;
+/** How far the halo reaches past the strip's top and bottom, in multiples of its softness. */
+const HALO_REACH = 2.5;
+
+/** A mask from clear to opaque over `from`, and back over `to`: eased, since a straight ramp shows where it starts and stops. */
+function feather(direction: string, from: string, to: string): string {
+  const stops = Array.from({ length: 9 }, (_, i) => i / 8).map((x) => ({ x, alpha: `rgb(0 0 0 / ${(x * x * (3 - 2 * x)).toFixed(3)})` }));
+  const rise = stops.map(({ x, alpha }) => `${alpha} calc(${from} * ${x})`);
+  const fall = [...stops].reverse().map(({ x, alpha }) => `${alpha} calc(100% - ${to} * ${x})`);
+  return `linear-gradient(${direction}, ${[...rise, ...fall].join(", ")})`;
+}
+
+/** The halo's fade at the strip's left and right ends: long, but short where aligned words start. */
+const NEAR = "var(--strip-x) * 1.5";
+const HALO_ENDS: Record<LyricStyle["align"], [string, string]> = { left: [NEAR, "40%"], center: ["28%", "28%"], right: ["40%", NEAR] };
 
 /** The backdrop's variables, and the strip's side padding that leaves it room inside the window. */
-function backdropVars({ backdrop: b, padding }: LyricStyle): Record<string, string | number> {
+function backdropVars({ backdrop: b, padding, align }: LyricStyle): Record<string, string | number> {
   const fill = withAlpha(b.color, b.opacity);
   const padX = padding * 2 + 8;
-  const side = { none: 24, bar: Math.max(24, padX), box: padX, halo: padX + b.softness * BLUR_REACH }[b.kind];
+  const reach = b.softness * HALO_REACH;
+  const side = { none: 24, bar: Math.max(24, padX), box: padX, halo: padX + reach }[b.kind];
   return {
     "--pad": `${padding}px`,
     "--pad-x": `${padX}px`,
     "--strip-x": `${side}px`,
     "--bd-fill": b.gradient ? `linear-gradient(135deg, ${fill}, ${withAlpha(b.color2, b.opacity)})` : fill,
-    "--bd-soft": `${b.softness}px`,
+    "--halo-reach": `${reach}px`,
+    // Half the fade lies inside the strip, but it never passes the middle.
+    "--halo-mask": `${feather("to right", ...HALO_ENDS[align])}, ${feather("to bottom", "min(50%, var(--halo-reach) * 2)", "min(50%, var(--halo-reach) * 2)")}`,
     "--bd-radius": `${b.radius}px`,
     "--bd-fade": `${b.fade * 100}%`,
     "--bd-border": `${b.borderWidth}px`,

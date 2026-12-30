@@ -4,7 +4,7 @@ export type UiTheme = "system" | "light" | "dark";
 export type FontWeight = 300 | 400 | 500 | 600 | 700 | 800 | 900;
 export type TextAlign = "left" | "center" | "right";
 export type Casing = "none" | "uppercase" | "lowercase";
-/** What is behind the words: a feathered patch or a box, both as wide as the line, or a bar across the strip. */
+/** What is behind the words: a soft shade along the strip, a box as wide as the line, or a bar across the strip. */
 export type BackdropKind = "none" | "halo" | "box" | "bar";
 /** How the highlight crosses a word: left to right, or the whole word at once. */
 export type Sweep = "smooth" | "word";
@@ -22,7 +22,7 @@ export interface Backdrop {
   /** Runs into `color2` towards the bottom right. */
   gradient: boolean;
   color2: string;
-  /** Halo: how far its edge fades, px. Up to 24: its reach (2.5 x) must fit the window's room (rows.ts ROOM_PX). */
+  /** Halo: how softly it fades above and below, px. Up to 24: its reach (2.5 x) must fit the window's room (rows.ts ROOM_PX). */
   softness: number;
   radius: number; // px (box, bar)
   /** Bar: the share of its width that fades out at each end, 0..0.5. */
