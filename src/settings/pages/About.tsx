@@ -104,7 +104,7 @@ export function AboutPage() {
       </Section>
 
       <Section title="Reset">
-        <Row label="Reset all settings" hint="Appearance, translation, furigana and every offset. AI provider keys are kept.">
+        <Row label="Reset all settings" hint="Appearance, translation, furigana and every offset. My styles and AI provider keys are kept.">
           <Button size="sm" variant="danger" onClick={() => setConfirm(true)}>
             Reset…
           </Button>
@@ -115,7 +115,7 @@ export function AboutPage() {
         open={confirm}
         onOpenChange={setConfirm}
         title="Reset all settings?"
-        description="Everything on these pages goes back to its default. Provider keys stay."
+        description="Everything on these pages goes back to its default. My styles and provider keys stay."
         confirmLabel="Reset settings"
         onConfirm={() => {
           settings.resetAll();

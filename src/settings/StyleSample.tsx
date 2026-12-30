@@ -27,7 +27,7 @@ export function SampleStrip({ lyric, translation, furigana, rows, stageRef, styl
         <div ref={item} className="lyric-item w-full" data-fit="">
           <div className="lyric-block">{children}</div>
         </div>
-        <Backdrop kind={lyric.backdrop.kind} stage={item} watch={null} />
+        <Backdrop kind={lyric.backdrop.kind} stage={item} watch={lyric.align} />
       </div>
     </div>
   );

@@ -6,7 +6,7 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { BackdropKind } from "../state/schema";
 
-/** Goes inside the stage, after the line (it measures it on mounting; CSS puts it behind). `stage` holds the current `.lyric-block`; `watch` changes when it does. */
+/** Goes inside the stage, after the line (it measures it on mounting; CSS puts it behind). `stage` holds the current `.lyric-block`; `watch` changes when it does, or when it moves without resizing (alignment). */
 export function Backdrop({ kind, stage, watch }: { kind: BackdropKind; stage: RefObject<HTMLElement | null>; watch: unknown }) {
   const ref = useRef<HTMLDivElement>(null);
   const follows = kind === "halo" || kind === "box";

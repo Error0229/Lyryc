@@ -42,6 +42,18 @@ describe("mergeSettings (loading lyryc-settings)", () => {
   });
 });
 
+describe("styles saved before an option existed", () => {
+  it("get its default, in the current style and in My styles", () => {
+    const { outline: _, backdrop, ...lyric } = defaultSettings.lyric;
+    const { fade: __, ...older } = { ...backdrop, kind: "bar" as const };
+    const old = { ...lyric, fontSize: 3, backdrop: older };
+    const s = mergeSettings({ lyric: old, myStyles: [{ id: "a", name: "A", lyric: old }] });
+    for (const l of [s.lyric, s.myStyles[0].lyric]) {
+      expect(l).toEqual({ ...defaultSettings.lyric, fontSize: 3, backdrop: { ...defaultSettings.lyric.backdrop, kind: "bar" } });
+    }
+  });
+});
+
 describe("newStyleName", () => {
   it("takes the first number that is free", () => {
     const named = (name: string) => ({ id: name, name, lyric: defaultSettings.lyric });

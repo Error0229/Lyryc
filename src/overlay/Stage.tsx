@@ -153,7 +153,7 @@ export function Stage({ stageRef, itemKey, scroll = false, retiming, lyric, furi
           <div className="lyric-block">{children}</div>
         </motion.div>
       </AnimatePresence>
-      <Backdrop kind={lyric.backdrop.kind} stage={item} watch={itemKey} />
+      <Backdrop kind={lyric.backdrop.kind} stage={item} watch={`${itemKey} ${lyric.align}`} />
     </div>
   );
 }

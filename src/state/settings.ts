@@ -19,13 +19,16 @@ function storage(): Storage | null {
 const kv = storage();
 if (kv) seedFromLegacy(kv);
 
+const withLyricDefaults = (l: Partial<LyricStyle> | undefined, base: LyricStyle): LyricStyle => ({ ...base, ...l, backdrop: { ...base.backdrop, ...l?.backdrop } });
+
 /** Section-wise merge so fields added later get their defaults. */
 export function mergeSettings(saved: unknown, base: Settings = defaultSettings): Settings {
   const s = (saved ?? {}) as Partial<Settings>;
   return {
     ...base,
     ...s,
-    lyric: { ...base.lyric, ...s.lyric },
+    lyric: withLyricDefaults(s.lyric, base.lyric),
+    myStyles: (s.myStyles ?? base.myStyles).map((m) => ({ ...m, lyric: withLyricDefaults(m.lyric, defaultLyric) })),
     translation: { ...base.translation, ...s.translation },
     furigana: { ...base.furigana, ...s.furigana },
     sync: { ...base.sync, ...s.sync, trackOffsets: { ...s.sync?.trackOffsets } },
