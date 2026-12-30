@@ -30,11 +30,12 @@ impl Drop for Audio {
     }
 }
 
-/// yt-dlp's error says the video is private: the user's own upload, which
-/// plays only for their account. Not a bot check: the sign-in is lent for
-/// uploads alone.
-pub fn is_private(err: &str) -> bool {
-    err.contains("Private video")
+/// What yt-dlp's error says the video is, when it plays only for the user's
+/// account: their own upload, or a song kept for Music Premium. Not a bot
+/// check: the sign-in is lent only for a video that can't play without it.
+pub fn account_only(err: &str) -> Option<&'static str> {
+    const KINDS: [(&str, &str); 2] = [("Private video", "a private video"), ("only available to Music Premium members", "a Music Premium song")];
+    KINDS.iter().find(|(says, _)| err.contains(says)).map(|&(_, kind)| kind)
 }
 
 /// With `cookies`, as the account they sign in to.
@@ -93,11 +94,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn knows_a_private_video() {
+    fn knows_a_video_only_the_account_plays() {
         let private = "ERROR: [youtube] QEZNnSvJRig: Private video. If the owner of this video has granted you access, please sign in. Use --cookies-from-browser";
-        assert!(is_private(private));
-        assert!(!is_private("ERROR: [youtube] x: Sign in to confirm you're not a bot"), "the sign-in is for uploads only");
-        assert!(!is_private("ERROR: [youtube] x: Video unavailable"));
+        assert_eq!(account_only(private), Some("a private video"));
+        let premium = "ERROR: [youtube] oplDWPrtOOI: This video is only available to Music Premium members";
+        assert_eq!(account_only(premium), Some("a Music Premium song"));
+        assert_eq!(account_only("ERROR: [youtube] x: Sign in to confirm you're not a bot"), None, "a bot check gets no sign-in");
+        assert_eq!(account_only("ERROR: [youtube] x: Video unavailable"), None);
     }
 
     #[test]

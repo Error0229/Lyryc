@@ -111,8 +111,8 @@ function connectToDesktopApp() {
   }
 }
 
-// The app asks for YouTube's sign-in only to fetch the user's own uploads,
-// which are private videos. The cookies go to the app alone and are never logged.
+// The app asks for YouTube's sign-in only to fetch what plays for the account
+// alone: the user's own uploads and Music Premium songs. The cookies go to the app alone and are never logged.
 // The sign-in cookies live on .youtube.com: Chrome returns them only with host
 // access to youtube.com itself (the manifest's *.youtube.com), not just music.
 async function sendYouTubeCookies() {

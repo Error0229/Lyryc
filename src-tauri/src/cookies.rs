@@ -1,6 +1,6 @@
 //! The browser's YouTube sign-in, lent by the extension for one yt-dlp run.
-//! The user's own uploads are private videos: they stream only for the
-//! account that owns them, so yt-dlp needs that account's cookies.
+//! The user's own uploads are private videos, and some songs are kept for Music
+//! Premium: both stream only for the account, so yt-dlp needs its cookies.
 //!
 //! The cookies are asked for only when a video needs them, kept in memory,
 //! written to a file only for the run, and never logged.

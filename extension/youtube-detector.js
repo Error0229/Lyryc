@@ -2,7 +2,8 @@
 //
 // The title comes from the player bar (the full bilingual name), falling back to
 // navigator.mediaSession, which survives layout redesigns. The artist comes from
-// mediaSession first. Playback state and time come from the <video> element.
+// mediaSession first. Playing or paused comes from the <video> element, the time
+// and length from the player (through youtube-queue.js, MAIN world).
 //
 // Output: TRACK_DETECTED / TRACK_PAUSED / TRACK_STOPPED / TRACK_PROGRESS
 // messages to background.js, plus UPCOMING_TRACKS relayed from the queue
@@ -21,6 +22,20 @@ let progressAt = 0;
 const $ = (sel) => document.querySelector(sel);
 const video = () => $("video");
 const isAd = () => $("#movie_player.ad-showing") !== null;
+
+// The song's { time, duration } from YouTube's player. Not the <video>'s: Music
+// Premium plays songs back to back as one stream, so there the second song
+// starts at the first one's end (377 s into a 4-minute song), and the lyrics
+// sat on their last line.
+let clock = null;
+document.addEventListener("lyryc-player-clock", (e) => {
+  clock = JSON.parse(e.detail);
+});
+function readClock() {
+  clock = null;
+  document.dispatchEvent(new CustomEvent("lyryc-player-read")); // answered before it returns
+  return clock;
+}
 
 // The queue's playing item (from youtube-queue.js). Its videoId names the track
 // even while the page shows a playlist, the library or an artist, whose URL
@@ -53,7 +68,7 @@ function text(sel) {
   return $(sel)?.textContent?.trim() || null;
 }
 
-function readTrack() {
+function readTrack(duration) {
   const md = navigator.mediaSession?.metadata;
   // Title: the player bar first. mediaSession drops the native-script part of
   // bilingual titles ("雪国 - Snow Country" -> "Snow Country"), and LRCLIB files
@@ -67,11 +82,10 @@ function readTrack() {
   if (!title || !artist) return null;
 
   const art = md?.artwork;
-  const duration = video()?.duration;
   return {
     title,
     artist,
-    duration: Number.isFinite(duration) ? duration : null, // lets the app do an exact lookup
+    duration: duration || null, // lets the app do an exact lookup; 0 is not known yet
     thumbnail: art?.length ? art[art.length - 1].src : $("ytmusic-player-bar img")?.src || null,
     source: SOURCE,
     url: watchUrl(title),
@@ -115,7 +129,8 @@ function namesLag(track) {
 
 function tick() {
   const v = video();
-  const track = v && !isAd() ? readTrack() : null;
+  const now = v && !isAd() ? readClock() : null;
+  const track = now && readTrack(now.duration);
 
   if (!track) {
     if (last) send("TRACK_STOPPED");
@@ -134,15 +149,14 @@ function tick() {
   if (!last || last.key !== key || last.playing !== playing) {
     last = { key, playing, track };
     // With the media's own time: without it the app took a resume as 0:00.
-    send(playing ? "TRACK_DETECTED" : "TRACK_PAUSED", { ...track, currentTime: v.currentTime });
+    send(playing ? "TRACK_DETECTED" : "TRACK_PAUSED", { ...track, currentTime: now.time });
   }
 
   if (playing && Date.now() - progressAt >= PROGRESS_MS) {
     progressAt = Date.now();
     send("TRACK_PROGRESS", {
       ...track, // re-read: the length and the queue's videoId can arrive after the title
-      currentTime: v.currentTime,
-      duration: Number.isFinite(v.duration) ? v.duration : null,
+      currentTime: now.time,
       isPlaying: true,
     });
   }
@@ -187,10 +201,9 @@ const COMMANDS = {
   next: () => click(".next-button"),
   previous: () => click(".previous-button"),
   seek({ seekTime }) {
-    const v = video();
-    if (!v || !Number.isFinite(seekTime)) return false;
-    v.currentTime = seekTime;
-    return true;
+    if (!Number.isFinite(seekTime)) return false;
+    // Cancelled means the page did it.
+    return !document.dispatchEvent(new CustomEvent("lyryc-player-seek", { detail: seekTime, cancelable: true }));
   },
 };
 

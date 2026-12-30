@@ -1,4 +1,5 @@
-// YouTube Music "Up next" reader (MAIN world). Feeds the app's opt-in
+// YouTube Music page bridge (MAIN world): the "Up next" queue, and the player's
+// clock (at the end of this file). The queue feeds the app's opt-in
 // pre-aligner, which fetches and aligns the next songs before they play.
 //
 // Source: the page's own Redux store, reached through the queue element
@@ -89,4 +90,21 @@
     sentAt = Date.now();
     window.postMessage({ source: TAG, state }, location.origin);
   }, POLL_MS);
+
+  // The player's own clock and seek, for youtube-detector.js, which can't call
+  // the page's objects. DOM events reach its world synchronously, so a time is
+  // never stale.
+  const player = () => document.getElementById("movie_player");
+  document.addEventListener("lyryc-player-read", () => {
+    const p = player();
+    if (!p?.getCurrentTime) return; // still loading
+    const detail = JSON.stringify({ time: p.getCurrentTime(), duration: p.getDuration() });
+    document.dispatchEvent(new CustomEvent("lyryc-player-clock", { detail }));
+  });
+  document.addEventListener("lyryc-player-seek", (e) => {
+    const p = player();
+    if (!p?.seekTo) return;
+    p.seekTo(e.detail, true);
+    e.preventDefault(); // tells the sender it was done
+  });
 })();
